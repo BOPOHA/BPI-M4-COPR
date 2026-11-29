@@ -1,12 +1,11 @@
 # TODO: writable eMMC and an internal-eMMC OS root
 
 Status: hardware qualification in progress, 2026-11-29. Both r11 native kernel
-builds and all 22 native regressions passed. Media r11 is installed on SD and
-selected for the next boot with default-RO eMMC policy; its RPM files and boot
-bundle verified. R10 passed RO tests but its first scratch write froze on
-missing DMA_DONE. R11 corrects write completion and passes 104 harness scenarios.
-A physical reset is still required before r11 hardware tests. RW qualification
-and an eMMC OS boot remain pending.
+builds and all 22 native regressions passed. The owner confirmed a physical
+power cycle; Media r11 booted from SD and passed default-RO rejection and read
+checks. CID-bound scratch writes of 512 bytes, 1 KiB, 4 KiB and 16 MiB all passed
+direct readback. A clean shutdown was requested for cold-persistence checking.
+Full-user-area filesystem qualification and an eMMC OS boot remain pending.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -53,8 +52,8 @@ timeouts, stale callbacks and frozen-host reuse. Local validation passes the
 clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
 temporary transaction-lock `Permission denied`, including outside the sandbox.
 R10 native builds 11406490/11406491 and regression build 11406489 passed; the
-native RPM-hook regression also passed. The running Media version is
-`7.3.5-10.1a6ca69d200e.bpi_m4.fc45`; r11 is installed and selected.
+native RPM-hook regression also passed. Media r11 is installed and selected;
+the r10 failure below is historical.
 
 R11 source `73a79c8` is published. Regression build 11406594 passed all 22
 tests and the clock guard. Native Server/Media builds 11406595/11406596
@@ -64,9 +63,8 @@ checks. Their kernel/devel pairs are published in COPR metadata: Server
 `7.3.5-11.a0e0c0fc5014.bpi_m4.fc45`. Media r11 installed from COPR without
 removing any fallback. RPM verification and boot-bundle checks passed; packaged
 config confirms modular eMMC, 4 KiB pages and mounted block writes enabled.
-The r8 recovery bundle remains present. The board still runs the frozen r10 boot
-`dde5607b-e5ee-4a80-a48c-3b485871addc`, with SD root RW. No r11 hardware I/O has
-been attempted while physical-reset confirmation remains pending.
+The r8 recovery bundle remains present. On the owner-confirmed cold boot, r11
+ran with SD root RW and eMMC RO. Hardware results are recorded below.
 
 R10 RO tests rejected a write and compared two direct reads of both the first
 and last 16 MiB. Hashes matched the r8 baseline. After scratch opt-in and reboot,
@@ -75,6 +73,23 @@ bytes, but wrapper ISR was `0000000c` without DMA_DONE. The driver returned EIO,
 froze the host and retained DMA storage; later block-layer recovery attempts
 also failed closed. SD remained mounted RW. A physical power cycle was requested
 before any further eMMC tests; this transfer has not been claimed successful.
+
+## R11 hardware qualification
+
+The confirmed power cycle booted Media
+`7.3.5-bpi_m4_fc_p14_media.r11.a0e0c0fc5014`, boot ID
+`a525e8d9-e8ea-4cd8-964d-9f5796654d97`. Default-RO checks rejected a write and
+matched two direct reads each of the first and last 16 MiB against the r8/r10
+baseline. SD root remained `/dev/mmcblk0p1`, ext4 RW.
+
+Restoring the scratch policy and rebooting produced boot ID
+`0cbe34e2-e1d4-4b2b-a7dd-9f32cd434f7e`, eMMC RO=0. One-, two- and eight-block
+writes passed direct readback, followed by a 16 MiB random transfer covering
+sectors 32768 through 65535. Its source and direct readback both hash to
+`50dbb650f7e951c19897a47de3125831e2e6a33ef19ff1ad87072a2e5c7aec6b`.
+The measured bulk write/read rates were 0.51/2.2 MB/s. No test operation returned
+an I/O error. The board was then told to shut down cleanly; owner power cycling
+and cold scratch persistence are pending before full-user-area formatting.
 
 ## Development-board qualification commands
 

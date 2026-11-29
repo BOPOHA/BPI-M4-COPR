@@ -502,7 +502,7 @@
       }
     ],
     "candidate_boot_bundle_verification": "passed",
-    "candidate_hardware_tested": false,
+    "candidate_hardware_tested": true,
     "candidate_implementation_commit": "73a79c8",
     "candidate_install_removals": 0,
     "candidate_installed_rpm": "bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64",
@@ -523,10 +523,10 @@
     "default_readonly": true,
     "emmc_root_boot_tested": false,
     "full_user_area_tested": false,
-    "hardware_boot_id": "06ced246-8712-4d62-a064-7ceef4f067c6",
+    "hardware_boot_id": "a525e8d9-e8ea-4cd8-964d-9f5796654d97",
     "hardware_default_ro_tested": true,
-    "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r10.1a6ca69d200e",
-    "hardware_writes_passed": false,
+    "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r11.a0e0c0fc5014",
+    "hardware_writes_passed": true,
     "hardware_writes_tested": true,
     "implementation_commit": "5d1160c",
     "kernel_revision": 10,
@@ -539,7 +539,7 @@
     "native_builds": "succeeded",
     "native_tests_passed": 22,
     "patch": "patches/linux/60-emmc-bounded-write.patch",
-    "physical_reset_confirmed": false,
+    "physical_reset_confirmed": true,
     "r10_first_write": {
       "boot_id": "dde5607b-e5ee-4a80-a48c-3b485871addc",
       "bytes": 512,
@@ -551,6 +551,32 @@
       "success_acknowledged": false,
       "transferred_bytes": 512,
       "wrapper_isr": "0000000c"
+    },
+    "r11_default_ro": {
+      "boot_id": "a525e8d9-e8ea-4cd8-964d-9f5796654d97",
+      "first_last_mib": 16,
+      "first_sha256": "9556b2e678558756a7121ce5eb2363418a4e70fa116fbf3b78cecdd3da86296f",
+      "last_sha256": "080acf35a507ac9849cfcba47dc2ad83e01b75663a516279c8b9d243b719643e",
+      "repeated_reads": 2,
+      "sd_root_rw": true,
+      "write_rejected": true
+    },
+    "r11_scratch": {
+      "boot_id": "0cbe34e2-e1d4-4b2b-a7dd-9f32cd434f7e",
+      "clean_poweroff_requested": true,
+      "cold_persistence_tested": false,
+      "random_16mib_result": "passed",
+      "read_bytes_per_second": 2200000,
+      "sd_root_rw": true,
+      "sector_count": 32768,
+      "sha256": "50dbb650f7e951c19897a47de3125831e2e6a33ef19ff1ad87072a2e5c7aec6b",
+      "single_multi_block_readback_passed": [
+        1,
+        2,
+        8
+      ],
+      "start_sector": 32768,
+      "write_bytes_per_second": 511000
     },
     "r8_baseline_ro": {
       "first_last_mib": 16,
@@ -575,7 +601,7 @@
     "regression_build": 11406489,
     "sector_zero_writable": false,
     "server_build": 11406490,
-    "state": "r11_built_installed_physical_reset_pending"
+    "state": "r11_scratch_passed_cold_persistence_pending"
   },
   "firmware_downloader": {
     "build_id": 11405703,
