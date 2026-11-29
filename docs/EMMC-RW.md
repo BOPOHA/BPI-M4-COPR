@@ -1,0 +1,236 @@
+# TODO: writable eMMC and an internal-eMMC OS root
+
+Status: implementation plan, 2026-11-29. Linux enumerates and reads the original
+Banana Pi M4's internal eMMC; writes and an eMMC OS boot are not implemented.
+Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
+the Linux driver, kernel RPMs and early root mounting. SPI installation and
+rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
+
+## Decisions and authorization
+
+- Target: original Banana Pi M4, Realtek RTD1395, 2 GiB RAM; Fedora 45 aarch64.
+- On 2026-11-29 the owner confirmed the current internal eMMC contains only
+  disposable data and authorized RO/RW tests, partitioning and mounts without
+  an eMMC backup. This authorization applies to this development board only.
+  A user migration guide must handle other users' existing data separately.
+- Keep the working SD OS and modern SPI loader as recovery while qualifying
+  eMMC. Do not change SPI firmware as part of Linux-driver testing.
+- Follow AGENTS.md: agents never execute sudo or start authentication prompts.
+  Provide exact privileged commands to the operator, wait for completion, then
+  inspect results. Hardware-write authorization does not override this rule.
+- Build kernels on native ARM64 COPR through Git pull; do not build a kernel
+  on the laptop, upload a local SRPM, or compile on the board. Preserve working
+  versioned kernel bundles for fallback. Changes remain independent of IMAGE.
+
+## Measured baseline
+
+| Item | Observation |
+| --- | --- |
+| Board access | `ssh fedora@192.168.1.241`; operator has sudo/root UART access |
+| UART | 115200 baud, 8N1, `/dev/ttyUSB0` on the workstation |
+| Current root | SD `/dev/mmcblk0p1`, ext4, grown from 1 GiB to 29G |
+| Development eMMC | `/dev/mmcblk1`, `8GTF4R`, 7,818,182,656 bytes / 15,269,888 sectors |
+| eMMC CID | `150100384754463452067cbd8cc79813` |
+| Current eMMC access | Read-only user area; no boot partitions exposed |
+| Host controller | RTD1395 DesignWare MSHC, registers at `0x98012000` |
+| Controller IDs | VERID `5342290a`, HCON `00c46d41` |
+| Firmware clock | 80 MHz inherited PLL; card uses one-bit legacy mode, at most 20 MHz |
+
+Device numbering can change; resolve eMMC by MMC type, controller, CID and
+capacity before any write. Do not select a target solely by `/dev/mmcblk1`.
+
+The November 27 packaged driver passed repeated direct reads of the first and
+last 16 MiB, around 2.2 MB/s. This establishes bounded reads, not writable or
+bootable eMMC. The later r8 Media boot still enumerates eMMC read-only.
+[Clock investigation and hardware evidence](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d/docs/hardware/emmc-clock-2026-11-27.md)
+are preserved in the frozen historical repository; do not restart its retired
+build workflow.
+
+SD expansion passed on 2026-11-29 with Media r8 and explicit test options.
+Kernel r9 source (`34335f3`) makes `full_card_write=true` and
+`CONFIG_BLK_DEV_WRITE_MOUNTED=y` defaults. Native Server/Media builds
+11406373/11406375 and regression build 11406382 passed and are published;
+hardware verification without explicit test arguments is still pending. These SD changes do not enable eMMC
+writes. Use [VALIDATION.md](VALIDATION.md) for current build and hardware states.
+
+## Files and actual blockers
+
+| File | Work required |
+| --- | --- |
+| `src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c` | Pristine imported driver; use a new patch rather than altering its hash receipt |
+| `patches/linux/50-emmc-clock-handoff.patch` | Keep inherited 80/100/200 MHz validation and unchanged PLL/pad phases |
+| `packaging/bpi-m4-kernel.spec` | Add a patch after Patch70; Patch71 is currently available; apply it to Server and Media |
+| `src/linux/peripherals/fc.config`, `config/kernel.required.config` | Both currently require modular eMMC; resolve early-boot requirements deliberately |
+| `config/kernel.config` | Base says eMMC=y, but fc.config overrides it to m; inspect the final packaged config |
+| `src/linux/peripherals/board-fc.dtsi` | Existing eMMC node, compatible `bananapi,bpi-m4-emmc-test`, bus-width=1, max-frequency=20000000 |
+| `packaging/files/bpi-m4-peripherals.conf` | Current userspace module option `emmc_rtd129x activate=1` |
+| `patches/linux/mmc-readonly-core.patch` | Blocks MMC write-cache activation on read-only cards; writable mode needs an explicit cache policy |
+| `src/initramfs/init-sd`, `src/initramfs/sd-root.bash` | Root PARTUUID discovery is reusable, but policy validation is SD-specific |
+| `bpi_packaging/initramfs.py`, `bpi_packaging/sd_boot.py` | Generic initramfs has no kernel eMMC modules/modprobe closure |
+| `scripts/bpi-m4-bootctl` | Extlinux currently passes `${bpi_sd_args}` for both modes |
+| `tests/check-emmc-clock.bash`, `tests/emmc-clock-harness.c` | Existing actual-function clock regression; retain it |
+
+The driver has more than a read-only device flag:
+
+- `em_allowed()` only accepts read data, CMD17/CMD18, bounded CMD23 and CMD12;
+  CMD24/CMD25 writes are rejected. CMD6 permits only ERASE_GROUP_DEF=1 and
+  POWER_OFF_NOTIFICATION=1, not arbitrary EXT_CSD changes.
+- `em_prepare_data()` rejects write buffers. Its coherent one-page bounce
+  buffer and two-descriptor chain need direction-aware copying.
+- `em_start_cmd()` contains a dormant write-direction bit. This does not
+  establish a functioning write path.
+- `em_end_data()` copies bounce data into caller scatterlists for every
+  successful transfer. Writes need the opposite copy before submission and
+  must never overwrite the caller's buffer on completion.
+- `em_wait_dma()` returns immediately for writes. The currently tested read
+  completion uses DMA_DONE and the transferred byte count; write completion
+  and card programming/busy handling need actual validation.
+- `em_ro()` returns 1; `em_init_card()` separately marks MMC cards read-only.
+  Both need a consistent qualified-write policy. `blockdev --setrw` is not a
+  substitute for implementing these command/DMA paths.
+- `em_set_ios()` freezes on unsupported bus width or clock. Keep this limit.
+  Error paths freeze the host and retain uncertain DMA storage until physical
+  reset; preserve this protection and report zero transferred bytes on failure.
+
+## Ordered implementation
+
+### 1. Reconfirm the board using read-only inspection
+
+Read the repository instructions and `git status` before edits. On the board,
+inspect without changing storage:
+
+```sh
+uname -r
+findmnt -no SOURCE,FSTYPE,OPTIONS /
+lsblk -b -o NAME,SIZE,RO,TYPE,MOUNTPOINTS
+cat /sys/class/block/mmcblk1/device/type
+cat /sys/class/block/mmcblk1/device/cid
+cat /sys/class/block/mmcblk1/size
+cat /sys/class/block/mmcblk1/ro
+```
+
+Confirm type MMC, the recorded CID/capacity and that eMMC is not mounted or
+used as swap. Record final kernel config and relevant kernel messages; obtain
+privileged diagnostics through the operator if journal access is restricted.
+No new general design question is needed to start implementation.
+
+### 2. Implement bounded user-area writes
+
+Add a patch after the clock-handoff patch; leave the pristine import and
+`import-sha256.json` unchanged. Initially use immutable opt-in write parameters
+bound to this card's CID, actual user-area capacity and an explicit scratch
+sector interval. Reject wrong identity, zero count, overflow, out-of-range
+requests and unsupported command/data combinations before touching hardware.
+After scratch tests pass, qualify full user-area writes including the MBR.
+The eMMC contents are disposable; the SD root and SPI contents are not.
+
+Implement CMD24/CMD25 at 512-byte blocks with the existing one-page limit.
+Check scatterlist copy lengths, DMA barriers/SB2 synchronization, descriptor
+lifetime, transfer byte counts and error propagation. Validate CMD23 count,
+CMD12 stop and CMD13 programming-ready polling. Do not acknowledge success
+while card programming or controller DMA is incomplete. Handle R1 errors and
+timeouts; uncertain DMA must freeze subsequent I/O until physical reset.
+
+Keep volatile eMMC write cache disabled initially. Writable cards will enter
+MMC-core paths previously skipped for read-only cards: audit cache switches,
+flush behavior and power-off notifications before enabling writes. The old
+driver rejects short/long POWER_OFF_NOTIFICATION values during shutdown,
+causing `error -74`; fix and test these bounded volatile operations. Do not
+enable boot/RPMB partitions, partition switching, permanent EXT_CSD changes,
+erase/sanitize/discard, higher widths or HS200 as part of initial OS support.
+
+### 3. Prove the driver and publish test RPMs
+
+Add a native C harness compiling the actual patched driver functions, following
+the existing clock and SD harness pattern. Cover reads and writes, single and
+multi-block requests, SG errors, boundaries, wrong CID/capacity, CMD23/STOP,
+busy/programming completion, CRC/R1/DMA faults, timeouts and frozen-host reuse.
+Do not replace the controller path with a duplicate model of its logic.
+
+Increment `packaging/kernel-update-release`. Run focused local regressions
+without a laptop kernel build. Publish the approved source to
+`https://github.com/BOPOHA/BPI-M4-COPR` and request native builds:
+
+```sh
+make checks
+make build PACKAGE=bpi-m4-kernel
+make build PACKAGE=bpi-m4-kernel-media
+```
+
+COPR is `vorona/bpi-m4`, chroot `fedora-45-aarch64`, SCM main, method make_srpm
+through `.copr/Makefile`. Monitor to completion, inspect native regression and
+kernel/devel checks, and verify RPMs appear in repository metadata. Provide
+exact resulting NEVRA install and fallback commands to the operator.
+
+### 4. Qualify writes while still booting from SD
+
+Prepare exact operator commands only after the new parameter names and RPM
+versions exist. Use an unmounted eMMC scratch range first. Exercise one-block
+and multi-block writes, random/aligned patterns, readback, sync and cold-boot
+persistence. Then create a user-area MBR and one ext4 partition starting at
+sector 2048; format, mount RW, create/read/delete files, fsync and unmount.
+Record bytes, sector ranges, identities and kernel logs for each operation.
+Test repeated mounts and clean reboot/shutdown, including power-off notices.
+Do not propose running an unimplemented write flag or a guessed scratch range.
+
+SD must keep booting and remain writable throughout. After a DMA failure,
+collect evidence, stop writes and request a physical reset; do not repeatedly
+reload the driver over uncertain DMA buffers.
+
+### 5. Make the root mount storage-aware
+
+The current initramfs checks `/sys/module/bpi_m4_sd_cmd18/parameters` even for
+another mmcblk root, so an eMMC image will fail early boot. Add explicit MMC
+storage-type dispatch with exact PARTUUID, CID, capacity and write-policy
+checks; retain the SD checks unchanged. Resolve a unique PARTUUID and fail to
+the diagnostic shell on ambiguity or mismatched media.
+
+Resolve early driver availability. The simplest kernel-independent-initramfs
+approach is built-in eMMC and required dependencies: change fc.config and the
+required config consistently, and handle `activate` before root discovery.
+An `/etc/modprobe.d` option in the unmounted root cannot activate a built-in
+driver or load a module before root. If using modules instead, package the
+matching kernel modules, loader and dependencies in each versioned boot bundle.
+Document the choice and test both Server and Media.
+
+Coordinate the loader argument contract with
+[SPI's eMMC boot TODO](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/EMMC-BOOT-TODO.md).
+Keep older SD loaders/packages working during rollout. If adding a neutral
+storage-argument variable, provide a compatibility path for `${bpi_sd_args}`.
+Test RPM updates, fallback selection and root resolution on both storage types.
+
+### 6. Install an image and boot from internal eMMC
+
+Linux RW tests precede actual eMMC OS qualification. The modern SPI loader
+currently reads SD only; a writable Linux driver alone cannot boot from eMMC.
+SPI owns the read-only boot reader and device-selection policy; COPR owns the
+kernel/initramfs; IMAGE owns assembling and installing the OS filesystem.
+
+Use the current independent IMAGE output: 1 GiB, one ext4 partition, boot files
+under `/boot`, no FAT stage or raw eMMC U-Boot stage. When SD and eMMC coexist,
+assign the eMMC copy a distinct disk/PARTUUID and filesystem UUID, and update
+its fstab. Never clone identical root identities onto both devices and rely on
+enumeration order. Install from an offline image or a consistent file copy;
+do not copy a live block filesystem as an image.
+
+After a separately verified SPI update, cold boot without SD and confirm root
+is the intended eMMC partition. Then qualify DNF kernel updates/reboot, ext4
+growth to eMMC capacity, sustained filesystem I/O, clean shutdown and SD
+recovery. Performance tuning is a later task.
+
+## Completion evidence
+
+- Both native kernel profiles and their devel checks pass; new driver tests
+  cover the real write/completion/error paths.
+- Scratch writes, partitioning and mounted ext4 writes persist across cold
+  boots, with no unexpected I/O errors or false success acknowledgements.
+- Cache/flush and power-off notifications are qualified; DMA faults retain
+  recovery protections and stop further writes.
+- The initramfs mounts the correct storage RW and rejects duplicate identities.
+- SPI boots the eMMC OS with SD absent; SD recovery still works.
+- A package upgrade selects the new kernel after reboot; filesystem expansion
+  succeeds. Record exact source/RPM/loader identities and observed output in
+  `docs/VALIDATION.md` and `docs/validation.json` without claiming untested work.
+
+The initial deliverable is a tested Linux RW driver. It can be completed and
+used from the SD OS before the separate SPI reader and eMMC OS boot are ready.
