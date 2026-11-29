@@ -146,8 +146,41 @@
       "state": "succeeded",
       "submitted_on": 1795811887,
       "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795955381,
+      "id": 11405703,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-media-firmware",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11405703/bpi-m4-media-firmware-20190225-3.f1362efa11a9.bpi_m4.fc45.src.rpm",
+        "version": "20190225-3.f1362efa11a9.bpi_m4.fc45"
+      },
+      "started_on": 1795955326,
+      "state": "succeeded",
+      "submitted_on": 1795955253,
+      "submitter": "vorona"
     }
   ],
+  "firmware_downloader": {
+    "build_id": 11405703,
+    "firmware_included": false,
+    "focused_tests": 6,
+    "hardware_media_tested": false,
+    "local_suite": {
+      "failure": "Existing kernel RPM-hook test: temporary rpmdb transaction lock Permission denied",
+      "passed": 20,
+      "total": 21
+    },
+    "vendor_download_verified": true
+  },
   "hardware_qualified": false,
   "historical_fc_changed": false,
   "image_lock_changed": false,

@@ -10,9 +10,9 @@ RPMs. Server and Media share its ext4 root, accounts and application data.
 
 The Media DTB reserves memory for firmware, heaps and video output before Linux
 allocation. Installing players alone cannot change this layout or start ACPU.
-Native kernel/codecs builds passed, but complete Media distribution remains
-requires an explicit local firmware download; vendor firmware is not redistributed. Media RPC/display and reset still
-need hardware qualification. See [MEDIA-FIRMWARE.md](MEDIA-FIRMWARE.md).
+Native kernel/codecs builds passed. Media requires an explicit local firmware
+download; vendor firmware is not redistributed. Media RPC/display and reset
+still need hardware qualification. See [MEDIA-FIRMWARE.md](MEDIA-FIRMWARE.md).
 
 With compatible firmware and required packages installed, the operator selects:
 
