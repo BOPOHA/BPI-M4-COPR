@@ -1,0 +1,91 @@
+--- a/drivers/mmc/host/emmc-rtd129x.c
++++ b/drivers/mmc/host/emmc-rtd129x.c
+@@ -900,7 +900,7 @@
+  if (h->failed || !em_allowed(h, mrq)) {
+   int error = h->failed ? -EIO : -EROFS;
+   dev_warn_ratelimited(h->dev,
+-   "request rejected: CMD%u sector %u flags %08x blocks %u SBC %08x failed %u qualified %u\n",
++   "request rejected: CMD%u arg %u flags %08x blocks %u SBC %08x failed %u qualified %u\n",
+    mrq->cmd->opcode, mrq->cmd->arg, mrq->data ? mrq->data->flags : 0,
+    mrq->data ? mrq->data->blocks : 0, mrq->sbc ? mrq->sbc->arg : 0,
+    h->failed, h->write_qualified);
+@@ -950,7 +950,8 @@
+ 	h->init_card = card;
+ 	h->write_qualified = false;
+ 	mmc_card_set_readonly(card);
+-	card->quirks |= MMC_QUIRK_BROKEN_HPI | MMC_QUIRK_NO_MMC_CACHE;
++	card->quirks |= MMC_QUIRK_BROKEN_HPI | MMC_QUIRK_NO_MMC_CACHE |
++		MMC_QUIRK_NO_MMC_ERASE;
+ }
+ 
+ static const struct mmc_host_ops em_ops = {
+--- a/drivers/mmc/core/core.c
++++ b/drivers/mmc/core/core.c
+@@ -1806,7 +1806,8 @@
+ 
+ 	int err;
+ 
+-	if (!(card->csd.cmdclass & CCC_ERASE))
++	if ((card->quirks & MMC_QUIRK_NO_MMC_ERASE) ||
++	    !(card->csd.cmdclass & CCC_ERASE))
+ 		return -EOPNOTSUPP;
+ 
+ 	if (!card->erase_size)
+@@ -1862,13 +1863,15 @@
+ 
+ bool mmc_card_can_erase(struct mmc_card *card)
+ {
+-	return (card->csd.cmdclass & CCC_ERASE && card->erase_size);
++	return !(card->quirks & MMC_QUIRK_NO_MMC_ERASE) &&
++		(card->csd.cmdclass & CCC_ERASE && card->erase_size);
+ }
+ EXPORT_SYMBOL(mmc_card_can_erase);
+ 
+ bool mmc_card_can_trim(struct mmc_card *card)
+ {
+-	return ((card->ext_csd.sec_feature_support & EXT_CSD_SEC_GB_CL_EN) &&
++	return !(card->quirks & MMC_QUIRK_NO_MMC_ERASE) &&
++		((card->ext_csd.sec_feature_support & EXT_CSD_SEC_GB_CL_EN) &&
+ 		(!(card->quirks & MMC_QUIRK_TRIM_BROKEN)));
+ }
+ EXPORT_SYMBOL(mmc_card_can_trim);
+@@ -1879,7 +1882,8 @@
+ 	 * As there's no way to detect the discard support bit at v4.5
+ 	 * use the s/w feature support filed.
+ 	 */
+-	return (card->ext_csd.feature_support & MMC_DISCARD_FEATURE);
++	return !(card->quirks & MMC_QUIRK_NO_MMC_ERASE) &&
++		(card->ext_csd.feature_support & MMC_DISCARD_FEATURE);
+ }
+ EXPORT_SYMBOL(mmc_card_can_discard);
+ 
+@@ -1894,7 +1898,8 @@
+ 
+ bool mmc_card_can_secure_erase_trim(struct mmc_card *card)
+ {
+-	return ((card->ext_csd.sec_feature_support & EXT_CSD_SEC_ER_EN) &&
++	return !(card->quirks & MMC_QUIRK_NO_MMC_ERASE) &&
++		((card->ext_csd.sec_feature_support & EXT_CSD_SEC_ER_EN) &&
+ 		!(card->quirks & MMC_QUIRK_SEC_ERASE_TRIM_BROKEN));
+ }
+ EXPORT_SYMBOL(mmc_card_can_secure_erase_trim);
+@@ -2002,6 +2007,9 @@
+ 	struct mmc_host *host = card->host;
+ 	unsigned int max_discard, max_trim;
+ 
++	if (card->quirks & MMC_QUIRK_NO_MMC_ERASE)
++		return 0;
++
+ 	/*
+ 	 * Without erase_group_def set, MMC erase timeout depends on clock
+ 	 * frequence which can change.  In that case, the best choice is
+--- a/include/linux/mmc/card.h
++++ b/include/linux/mmc/card.h
+@@ -333,6 +333,7 @@
+ #define MMC_QUIRK_FIXED_SECURE_ERASE_TRIM_TIME	(1<<20) /* Secure erase/trim time is fixed regardless of size */
+ 
+ #define MMC_QUIRK_NO_MMC_CACHE	(1<<21) /* Keep volatile eMMC write cache disabled */
++#define MMC_QUIRK_NO_MMC_ERASE	(1<<22) /* Host cannot issue erase/trim commands */
+ 
+ 	bool			written_flag;	/* Indicates eMMC has been written since power on */
+ 	bool			reenable_cmdq;	/* Re-enable Command Queue */

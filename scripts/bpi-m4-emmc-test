@@ -77,6 +77,8 @@ params=/sys/module/emmc_rtd129x/parameters
 if [[ $mode == fs-create || $mode == fs-verify ]]; then
     [[ $(cat "$params/full_user_write") == Y ]] || die 'Full user-area write opt-in is disabled.'
     [[ $(cat "$params/scratch_start") == 0 && $(cat "$params/scratch_sectors") == 0 ]] || die 'Conflicting scratch policy.'
+    [[ $(cat "$sys/queue/discard_max_bytes") == 0 ]] || die 'Unsupported discard is advertised.'
+    [[ $(cat "$sys/queue/write_zeroes_max_bytes") == 0 ]] || die 'Unsupported erase-backed zeroing is advertised.'
     partition=${device}p1
     mountpoint=/mnt/bpi-m4-emmc-rw-test
     if [[ $mode == fs-create ]]; then

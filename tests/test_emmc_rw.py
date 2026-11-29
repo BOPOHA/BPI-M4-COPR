@@ -16,7 +16,8 @@ class EmmcWriteTests(unittest.TestCase):
             driver.parent.mkdir(parents=True)
             driver.write_bytes((ROOT / 'src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c').read_bytes())
             for name in ('50-emmc-clock-handoff.patch', '60-emmc-bounded-write.patch',
-                         '61-emmc-write-completion.patch', '62-emmc-metadata-writes.patch'):
+                         '61-emmc-write-completion.patch', '62-emmc-metadata-writes.patch',
+                         '63-emmc-no-erase-queues.patch'):
                 patch = (ROOT / 'patches/linux' / name).read_text()
                 # Only the controller file is needed for this harness. The core
                 # cache quirk is applied and compiled by both native RPM builds.

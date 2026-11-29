@@ -1,0 +1,4 @@
+{
+  "drivers/mmc/core/core.c": "56678ec9c220d952b63f4e2af7072f7d3b815cd867c7809c937b5f38cddd5304",
+  "include/linux/mmc/card.h": "5ee9c8ea19d93fdb513b00f0a2306b0af4161158e5144dc9899e41b015094c97"
+}

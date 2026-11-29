@@ -56,6 +56,7 @@ typedef int spinlock_t;
 #define MMC_STATE_READONLY BIT(1)
 #define MMC_QUIRK_BROKEN_HPI BIT(13)
 #define MMC_QUIRK_NO_MMC_CACHE BIT(21)
+#define MMC_QUIRK_NO_MMC_ERASE BIT(22)
 #define R1_STATUS(s) ((s) & 0xfff9a000U)
 #define R1_CURRENT_STATE(s) (((s) >> 9) & 15)
 #define R1_STATE_TRAN 4
@@ -249,6 +250,7 @@ int main(int argc, char **argv)
         em_init_card(&mmc, &card);
         assert(!h.write_qualified && mmc_card_readonly(&card) && em_ro(&mmc));
         assert(card.quirks & MMC_QUIRK_NO_MMC_CACHE);
+        assert(card.quirks & MMC_QUIRK_NO_MMC_ERASE);
         u32 sectors = 15269888;
         memcpy(bounce+EXT_CSD_SEC_CNT, &sectors, 4);
         switch (scenario) {

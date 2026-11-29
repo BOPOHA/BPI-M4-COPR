@@ -1,14 +1,14 @@
 # TODO: writable eMMC and an internal-eMMC OS root
 
-Status: hardware qualification in progress, 2026-11-29. Both r11 native kernel
-builds and all 22 native regressions passed. The owner confirmed a physical
-power cycle; Media r11 booted from SD and passed default-RO rejection and read
-checks. CID-bound scratch writes of 512 bytes, 1 KiB, 4 KiB and 16 MiB all passed
-direct readback. Scratch data survived shutdown and the operator restart. Full-area MBR
-creation passed, but ext4 creation returned EIO while metadata writes were
-rejected. R12 handles the advisory metadata flag and passes 120 local scenarios;
-its native builds and filesystem qualification remain pending. An eMMC OS boot
-is separate future work.
+Status: hardware qualification in progress, 2026-11-29. R11 and r12 native
+kernel/devel builds and all 22 native regressions passed. Default-RO rejection
+and repeated reads passed. CID-bound scratch writes of 512 bytes, 1 KiB, 4 KiB
+and 16 MiB passed direct readback; scratch data survived shutdown and operator
+restart. Full-area MBR creation passed, but ext4 creation failed on r11 and r12.
+R12 diagnostics identify the first failure as CMD35 from erase-backed zeroing,
+which this host cannot perform. R13 disables those queue capabilities so the
+block layer uses ordinary writes. Its native builds and full-area filesystem
+qualification are pending. An eMMC OS boot is separate future work.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -48,14 +48,14 @@ short and long power-off notifications are accepted, with busy polling left
 to the MMC core. Their physical shutdown behavior still needs qualification.
 
 `tests/test_emmc_rw.py` compiles the actual patched functions with
-`tests/emmc-rw-harness.c`. Its 104 scenarios cover both transfer directions,
+`tests/emmc-rw-harness.c`. Its 120 scenarios cover both transfer directions,
 single/multiple blocks, CMD23/STOP, SG validation, identity and capacity
 mismatches, scratch boundaries, R1/CRC/DMA failures, programming state and
 timeouts, stale callbacks and frozen-host reuse. Local validation passes the
 clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
 temporary transaction-lock `Permission denied`, including outside the sandbox.
 R10 native builds 11406490/11406491 and regression build 11406489 passed; the
-native RPM-hook regression also passed. Media r11 is installed and selected;
+native RPM-hook regression also passed. Media r12 is installed and selected;
 the r10 failure below is historical.
 
 R11 source `73a79c8` is published. Regression build 11406594 passed all 22
@@ -116,7 +116,45 @@ ratelimited command/flag diagnostics. It also replaces deprecated `system_wq`
 with the equivalent `system_percpu_wq` for timeout and programming callbacks.
 The actual-function harness passes 120 scenarios, including metadata hints,
 wrong directions, bounds, copy failure and forbidden CQE/reliable flags.
-Native builds and a repeated ext4 test are pending.
+Source `c10792f` is published. Regression build 11406844 and native
+Server/Media builds 11406845/11406846 passed native kernel/module ABI,
+DTB/profile and matching devel checks. All 22 native regressions and the clock
+guard passed. Both ARM64 kernel/devel pairs are published: Server
+`7.3.5-12.cfce75fada0a.bpi_m4.fc45`, Media
+`7.3.5-12.3c016c0f4f61.bpi_m4.fc45`. A read-only EXT_CSD
+command succeeded after the failure and reported DATA_TAG_SUPPORT=1,
+TAG_UNIT_SIZE=2, CACHE_CTRL=0, an 8192 KiB cache, and PARTITION_CONFIG=0. This
+confirms the metadata-hint capability and that the host remains responsive;
+no DMA reset was required for software request rejection.
+
+Media r12 installed and passed RPM/boot-bundle verification. Default-RO boot
+`407a5f18-774d-4c9c-9685-c31e7ca8f89b` rejected writes and matched repeated
+first/last 16 MiB direct reads. Full-area boot
+`28754117-4dd1-4d47-ae2d-6b5bafd1723c` created the MBR again, but mkfs still
+returned EIO. Its first rejected request was CMD35 with argument 15269760,
+`failed=0`, `qualified=1`. MMC recovery then cleared write qualification and
+subsequent writes were rejected. The metadata flag fix remains necessary, but
+it was not the first cause of this format failure. The partial filesystem UUID
+`430083dc-522f-459a-9b5a-5835ffffb47f` is not qualified.
+
+## R13 erase capability follow-up
+
+Even with `mkfs.ext4 -E nodiscard`, the zeroing ioctl used during initialization
+can invoke the MMC core's erase-backed write-zeroes path. R12 advertised both
+`discard_max_bytes` and `write_zeroes_max_bytes` as 51904512, although the host
+rejects erase commands. Patch74, `63-emmc-no-erase-queues.patch`, sets a
+host-specific `MMC_QUIRK_NO_MMC_ERASE`. Core erase, trim, discard, secure erase
+and sanitize capability checks return false; maximum discard is zero and the
+erase entry point rejects requests before hardware. The block layer can then
+fall back to ordinary zero writes. Other cards retain their existing behavior.
+
+The 120 actual-driver scenarios and a new actual-core capability/erase test
+pass locally. The latter applies production patches to hash-checked pristine
+Linux 7.3.5 fixtures, checks capability suppression and verifies that no erase
+hardware or alignment call occurs for this quirk. The complete patch stack
+applies without fuzz and all 19 imported driver receipt hashes match. The board
+helper now checks that both queue limits are zero before any filesystem work.
+Native r13 builds and standard ext4 initialization remain pending.
 
 ## Development-board qualification commands
 
@@ -224,7 +262,7 @@ through the explicitly authorized board-only `sudo -n` exception.
 | --- | --- |
 | `src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c` | Pristine imported driver; use a new patch rather than altering its hash receipt |
 | `patches/linux/50-emmc-clock-handoff.patch` | Keep inherited 80/100/200 MHz validation and unchanged PLL/pad phases |
-| `patches/linux/60-emmc-bounded-write.patch`, `patches/linux/61-emmc-write-completion.patch`, `packaging/bpi-m4-kernel.spec` | R10 scratch driver published; r11 completion/full-user-area candidate registered as Patch72 |
+| `patches/linux/60-emmc-bounded-write.patch`, `patches/linux/61-emmc-write-completion.patch`, `packaging/bpi-m4-kernel.spec` | Scratch writes qualified; completion, metadata and erase capability fixes registered through Patch74 |
 | `src/linux/peripherals/fc.config`, `config/kernel.required.config` | Both currently require modular eMMC; resolve early-boot requirements deliberately |
 | `config/kernel.config` | Base says eMMC=y, but fc.config overrides it to m; inspect the final packaged config |
 | `src/linux/peripherals/board-fc.dtsi` | Existing eMMC node, compatible `bananapi,bpi-m4-emmc-test`, bus-width=1, max-frequency=20000000 |

@@ -57,6 +57,7 @@ Patch70: 50-emmc-clock-handoff.patch
 Patch71: 60-emmc-bounded-write.patch
 Patch72: 61-emmc-write-completion.patch
 Patch73: 62-emmc-metadata-writes.patch
+Patch74: 63-emmc-no-erase-queues.patch
 %if %{with media}
 Patch90: firmware-display.patch
 %endif
