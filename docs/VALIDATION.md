@@ -116,3 +116,22 @@ regression build 11406912 passed all 23 tests and the clock guard. Local Python 
 22/23; the existing host RPM-lock failure remains, while its native
 counterpart passed. See
 [EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.
+
+
+## RTD1395 boot NOR / MTD r14
+
+Source `6a13cd4` adds the original BPI-M4 boot SFC through current SPI-NOR,
+with whole-chip character MTD, preserved chip protection, bounded PIO
+completion and the separate NOR DT aperture translation. Native regressions
+11407232 passed all 24 tests and the eMMC clock guard. Server/Media kernel/devel
+11407233/11407234 passed resolved configuration, SFC compilation/module ABI,
+DTB/profile/aperture checks and matching devel external-module compilation.
+Both exact r14 kernel/devel pairs are published in COPR.
+
+Local checks pass 23/24 tests and the clock guard; the existing RPM-hook test
+fails its temporary RPM transaction lock even outside filesystem restrictions,
+while its native counterpart passes. No local kernel build was performed.
+Hardware installation/reboot and two complete read-only NOR captures await the
+user's manual steps. No SPI erase/program or privileged agent operation was
+performed. See [SPI-NOR.md](SPI-NOR.md) for the pinned BSP audit, expected
+mapping/geometry, exact manual commands and remaining flashing/rollback tests.

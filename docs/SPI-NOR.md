@@ -1,9 +1,9 @@
 # Original BPI-M4 boot NOR / MTD
 
 The RTD1395 SFC implementation targets Linux 7.3.5 and both normal Server and
-Media COPR kernel RPMs, starting with r14. Hardware qualification is pending.
-The existing Media r13 board has no `/proc/mtd` or `/dev/mtd*`; its SD root,
-RW eMMC mount and networking work. No SPI erase or write was performed for
+Media COPR kernel RPMs, starting with r14. Native builds passed; hardware
+qualification is pending. The pre-deployment Media r13 board had no
+`/proc/mtd` or `/dev/mtd*`; SD root, RW eMMC mount and networking passed. No SPI erase or write was performed for
 this implementation. Enumeration and matching reads alone cannot establish
 safe bootloader installation or rollback.
 
@@ -75,12 +75,25 @@ quad modes and concurrent external flash access are not qualified.
 The user performs privileged operations from the board administrator terminal.
 Agents never run sudo, authenticate, erase or program the SPI flash.
 
-After native builds pass, install the exact Media kernel/devel RPM versions
-from COPR with weak dependencies disabled and installonly_limit=0, verify RPM
-files, and use `bpi-m4-bootctl set-default RELEASE` followed by `status` before
-rebooting manually. Retain the working r13 and r8 recovery bundles and SD card.
-The build report will supply exact NEVRA and release commands; do not infer
-versions from this pending document.
+Both exact r14 kernel/devel pairs are published in COPR. For the board's
+existing Media profile, run these commands manually in its administrator
+terminal. Retain the working r13 and r8 recovery bundles and SD card.
+
+```sh
+dnf -y --refresh --setopt=install_weak_deps=False --setopt=installonly_limit=0 install \
+  bpi-m4-kernel-media-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64 \
+  bpi-m4-kernel-media-devel-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64
+rpm -V bpi-m4-kernel-media-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64 \
+  bpi-m4-kernel-media-devel-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64
+bpi-m4-bootctl set-default 7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892
+bpi-m4-bootctl status
+systemctl reboot
+```
+
+The Server pair is `bpi-m4-kernel` / `bpi-m4-kernel-devel`, version
+`7.3.5-14.80bb4eeca964.bpi_m4.fc45.aarch64`, with boot release
+`7.3.5-bpi_m4_fc_p10.r14.80bb4eeca964`. Installing r13 does not add SFC;
+installation also preserves selection until set-default is run.
 
 Stage [bpi-m4-nor-capture](../scripts/bpi-m4-nor-capture) on the board and run
 it manually after booting the candidate:
@@ -114,15 +127,23 @@ This validates software behavior against the model, not the physical bus.
 
 Local validation passed the clock guard and 23 of 24 regressions. The existing
 RPM-hook test fails creating a temporary RPM transaction lock even outside
-filesystem restrictions; its native COPR result is required. The SFC Kbuild
+filesystem restrictions; its native COPR counterpart passed. The SFC Kbuild
 patch applies to Linux 7.3.5 with zero fuzz, helper Bash syntax and whitespace
 checks pass.
 
-Native regression and Server/Media kernel/devel builds, board enumeration,
-two complete captures and preservation of boot/SD/eMMC/network/Media behavior
-remain pending in this revision. Build checks require the SFC module, correct
-DT resources and aperture translation, resolved configuration, module ABI,
-profile DTB and matching devel external-module compilation.
+Native COPR regression build 11407232 passed all 24 tests and the clock guard,
+including the RPM install/erase hook and SFC harness. Server/Media kernel/devel
+builds 11407233/11407234 passed native compilation, the SFC module check,
+resolved configuration, module ABI, profile DTB, NOR resources/aperture
+translation and matching devel external-module compilation. The SFC compiled
+without compiler diagnostics in both profiles. Both exact kernel/devel pairs
+are published in repository metadata. No local kernel build was performed.
+
+Board enumeration, two complete captures and preservation of
+boot/SD/eMMC/network/Media behavior on r14 remain pending the user's manual
+install/reboot and read-only capture. The helper and guarded installer are
+staged in `/var/tmp` on the development board; no privileged agent command or
+SPI erase/program was executed.
 
 Later hardware qualification requires a user-selected recoverable erase span,
 protected-range/error tests, erase blank checks, page/boundary writes and full

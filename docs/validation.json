@@ -1069,5 +1069,188 @@
     "rpm_sha256": "9e6066f6fa1e051176fe073fd8fce36910d3637e5802a03ecc2a1a54e9ed9190",
     "rpm_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11400871-bpi-m4-kernel/bpi-m4-kernel-devel-7.3.5-7.ad26b33b92c4.bpi_m4.fc45.aarch64.rpm"
   },
+  "spi_nor": {
+    "board_baseline": {
+      "boot_id": "138b0076-d6e4-4105-89f2-f6e350ba5be9",
+      "cpus": "0-3",
+      "emmc_mount": "/dev/mmcblk1p1 /mnt/emmc ext4 rw,relatime",
+      "kernel": "7.3.5-bpi_m4_fc_p14_media.r13.a687672b495c",
+      "mtd_devices": "absent",
+      "proc_mtd": "absent",
+      "sd_root": "/dev/mmcblk0p1 ext4 rw,noatime",
+      "ssh": "passed"
+    },
+    "expected_interface": {
+      "bytes": 16777216,
+      "character_device": "must be discovered; no fixed mtd number",
+      "chip_family": "Winbond W25Q128",
+      "controller": "9801a800.flash-controller",
+      "driver": "rtd1395-sfc",
+      "jedec_id": "ef4018",
+      "minimum_erase_bytes": 4096,
+      "name": "bpi-m4-boot-nor",
+      "writesize": 1
+    },
+    "hardware": {
+      "complete_capture_sha256": null,
+      "enumeration": "pending user manual install/reboot",
+      "permissions_modified": false,
+      "proc_mtd_and_sysfs_mapping": null,
+      "spi_erase_or_program_performed": false,
+      "two_matching_complete_captures": "pending user manual read-only capture"
+    },
+    "implementation_commit": "6a13cd4",
+    "local_checks": {
+      "capture_helper_bash_syntax": "passed",
+      "clock_guard": "passed",
+      "failure": "Existing RPM-hook temporary transaction-lock Permission denied, including outside filesystem restrictions",
+      "kbuild_patch_zero_fuzz": "passed",
+      "passed": 23,
+      "regression_total": 24,
+      "sfc_actual_callbacks_fault_harness": "passed",
+      "whitespace": "passed"
+    },
+    "manual_deployment": {
+      "capture_helper": "/var/tmp/bpi-m4-nor-capture",
+      "capture_helper_sha256": "31c25c7f74a5b02943bed9ceeb6119ae58758936d30a9a3c9484ea1574e992a2",
+      "installer": "/var/tmp/bpi-m4-nor-install-r14",
+      "installer_sha256": "65d030a832af5612dd8d0471c5e712750455954fefb28e1ef15985b57cb87871",
+      "staged_script_sha256_verification": "passed over unprivileged SSH",
+      "user_completion": "pending"
+    },
+    "media_build": 11407234,
+    "native_builds": [
+      {
+        "chroots": [
+          "fedora-45-aarch64"
+        ],
+        "ended_on": 1795992264,
+        "id": 11407232,
+        "is_background": false,
+        "ownername": "vorona",
+        "project_dirname": "bpi-m4",
+        "projectname": "bpi-m4",
+        "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+        "source_package": {
+          "name": "bpi-m4-build-checks",
+          "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11407232/bpi-m4-build-checks-1-1.f7f64e1d0d52.fc45.src.rpm",
+          "version": "1-1.f7f64e1d0d52.fc45"
+        },
+        "started_on": 1795992200,
+        "state": "succeeded",
+        "submitted_on": 1795992130,
+        "submitter": "vorona"
+      },
+      {
+        "chroots": [
+          "fedora-45-aarch64"
+        ],
+        "ended_on": 1795992810,
+        "id": 11407233,
+        "is_background": false,
+        "ownername": "vorona",
+        "project_dirname": "bpi-m4",
+        "projectname": "bpi-m4",
+        "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+        "source_package": {
+          "name": "bpi-m4-kernel",
+          "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11407233/bpi-m4-kernel-7.3.5-14.80bb4eeca964.bpi_m4.fc45.src.rpm",
+          "version": "7.3.5-14.80bb4eeca964.bpi_m4.fc45"
+        },
+        "started_on": 1795992220,
+        "state": "succeeded",
+        "submitted_on": 1795992135,
+        "submitter": "vorona"
+      },
+      {
+        "chroots": [
+          "fedora-45-aarch64"
+        ],
+        "ended_on": 1795992857,
+        "id": 11407234,
+        "is_background": false,
+        "ownername": "vorona",
+        "project_dirname": "bpi-m4",
+        "projectname": "bpi-m4",
+        "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+        "source_package": {
+          "name": "bpi-m4-kernel-media",
+          "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11407234/bpi-m4-kernel-media-7.3.5-14.55a3836da892.bpi_m4.fc45.src.rpm",
+          "version": "7.3.5-14.55a3836da892.bpi_m4.fc45"
+        },
+        "started_on": 1795992261,
+        "state": "succeeded",
+        "submitted_on": 1795992139,
+        "submitter": "vorona"
+      }
+    ],
+    "native_kernel_checks": {
+      "matching_devel_external_module": "passed",
+      "media": "passed",
+      "module_abi": "passed",
+      "nor_resources_and_bus_translation": "passed",
+      "profile_dtb": "passed",
+      "resolved_required_config": "passed",
+      "server": "passed",
+      "sfc_compiler_diagnostics": "none in either profile",
+      "sfc_module": "passed"
+    },
+    "native_regressions": {
+      "clock_guard": "passed",
+      "log": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/11407232-bpi-m4-build-checks/builder-live.log",
+      "rpm_install_erase_hooks": "passed",
+      "sfc_fault_harness": "passed",
+      "state": "passed",
+      "total": 24
+    },
+    "privileged_operations": "user manual only; no sudo or authentication prompts",
+    "published_kernel_devel_pairs": [
+      {
+        "arch": "aarch64",
+        "name": "bpi-m4-kernel",
+        "release": "14.80bb4eeca964.bpi_m4.fc45",
+        "sha256": "ec2ade3c9b1e476859d17a521a46f7d79c2c9cf3b20b2fcd54831bcefe9ef61c",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/Packages/b/bpi-m4-kernel-7.3.5-14.80bb4eeca964.bpi_m4.fc45.aarch64.rpm",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "name": "bpi-m4-kernel-devel",
+        "release": "14.80bb4eeca964.bpi_m4.fc45",
+        "sha256": "8a88ac3789cf703b2808fb1313822a974772ad8b0bf629a89c27f02f054b6d87",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/Packages/b/bpi-m4-kernel-devel-7.3.5-14.80bb4eeca964.bpi_m4.fc45.aarch64.rpm",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "name": "bpi-m4-kernel-media",
+        "release": "14.55a3836da892.bpi_m4.fc45",
+        "sha256": "cbdaca0fab1ede2e4ec083eae440b231912e12906e85482e338ac574c2abd03a",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/Packages/b/bpi-m4-kernel-media-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64.rpm",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "name": "bpi-m4-kernel-media-devel",
+        "release": "14.55a3836da892.bpi_m4.fc45",
+        "sha256": "23607fa61ec1c07c9a02d786d6f3cd3c945bd4ddeef994dad1adfffe5fc2ad91",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/Packages/b/bpi-m4-kernel-media-devel-7.3.5-14.55a3836da892.bpi_m4.fc45.aarch64.rpm",
+        "version": "7.3.5"
+      }
+    ],
+    "reference_bsp_revision": "25f5b88ec4ba34029f964693dc34028b26e6c67c",
+    "regression_build": 11407232,
+    "remaining_qualification": [
+      "Actual whole-chip enumeration and two complete identical captures",
+      "Boot, SD/eMMC, networking and Media preservation on candidate",
+      "User-selected recoverable erase/program and protected-range tests",
+      "Installer failure recovery and complete rollback verification",
+      "UART-observed bootloader cold boot"
+    ],
+    "server_build": 11407233,
+    "spi_installer_coordination": "../BPI-M4-SPI/docs/SPI-INSTALL.md documents expected interface and pending hardware qualification",
+    "spi_installer_documentation_commit": "aa31758",
+    "state": "native_builds_passed_hardware_manual_pending"
+  },
   "workflow": "COPR Git SCM / main / make_srpm / fedora-45-aarch64"
 }
