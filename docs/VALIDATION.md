@@ -107,8 +107,12 @@ two RW mounts, fsync, create/delete and clean fsck passed. `/mnt/emmc` is deploy
 by distinct UUID and mounted automatically RW after reboot. The same random
 hash persisted across two further direct-read/RW-mount cycles; fsck passed and
 shutdown/boot logs contain no eMMC faults. SD root remains RW and r8 recovery is
-retained. Cold filesystem persistence is pending. Native r13 regression build
-11406912 passed all 23 tests and the clock guard. Local Python checks pass
+retained. After clean poweroff and operator restart, boot
+`138b0076-d6e4-4105-89f2-f6e350ba5be9` automatically mounted eMMC RW. Cold
+32 MiB direct persistence reads, two RW mounts/create-delete cycles, clean fsck
+and a fresh 64 KiB normal-user direct write/readback passed. Poweroff and boot
+logs contain no eMMC faults; volatile cache remains disabled. Native r13
+regression build 11406912 passed all 23 tests and the clock guard. Local Python checks pass
 22/23; the existing host RPM-lock failure remains, while its native
 counterpart passed. See
 [EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.

@@ -1,13 +1,14 @@
 # Writable eMMC and an internal-eMMC OS root
 
-Status: RW eMMC block storage deployed and reboot-qualified, 2026-11-29.
+Status: RW eMMC block storage deployed and verified after cold restart,
+2026-11-29.
 Media r13 boots from the preserved SD root and automatically mounts the eMMC
 ext4 filesystem RW at `/mnt/emmc`. Default-RO rejection, scratch writes and
 scratch cold persistence, full-area MBR/ext4 creation, 32 MiB direct readback,
 repeated RW mounts, fsync, create/delete, clean fsck and reboot persistence
-passed. All 23 native regressions and both kernel/devel profiles passed.
-Cold filesystem persistence is the remaining hardware check. Booting an OS
-from eMMC is separate future work.
+passed, including filesystem persistence after clean poweroff and operator
+restart. All 23 native regressions and both kernel/devel profiles passed.
+Booting an OS from eMMC is separate future work.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -45,7 +46,7 @@ volatile cache. Cache enable/flush switches, partition switches, reliable-write
 CMD23 flags, erase and permanent changes remain rejected. Bounded power-on,
 short and long power-off notifications are accepted, with busy polling left
 to the MMC core. R13 clean reboot logs contain no power-off notification errors;
-physical filesystem persistence still needs qualification.
+filesystem data also passed persistence after clean poweroff/operator restart.
 
 `tests/test_emmc_rw.py` compiles the actual patched functions with
 `tests/emmc-rw-harness.c`. Its 120 scenarios cover both transfer directions,
@@ -193,8 +194,17 @@ matched the same 32 MiB hash, and fsck passed again. Prior shutdown and current
 boot logs contain no eMMC I/O or power-off notification errors. SD root stayed
 `/dev/mmcblk0p1` RW throughout; the r8 recovery bundle remains installed.
 
-Filesystem cold persistence after clean shutdown and physical power removal
-is pending. For future helper verification, stop `mnt-emmc.mount` first, run
+The board was cleanly unmounted and powered off from boot
+`8b4333d2-5615-400f-8aca-824908ade351`. After the operator restart, boot
+`138b0076-d6e4-4105-89f2-f6e350ba5be9` automatically mounted `/mnt/emmc` RW.
+Two further direct reads matched the same 32 MiB hash; RW create/delete,
+clean unmount and `e2fsck -fn` passed. Previous poweroff and current boot logs
+contain no eMMC I/O, DMA, request-rejection or power-off notification errors.
+EXT_CSD still reports CACHE_CTRL=0, PARTITION_CONFIG=0 and 512-byte sectors.
+A fresh 64 KiB direct write/readback as `fedora` also passed after the cold
+restart. The board remains online with `/mnt/emmc` mounted RW and SD root RW.
+
+For future helper verification, stop `mnt-emmc.mount` first, run
 `bpi-m4-emmc-test fs-verify`, then start the mount again. The helper intentionally
 refuses an already mounted eMMC. Evidence and random source data live on SD in
 `/var/tmp/bpi-m4-emmc-rw`.
