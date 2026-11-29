@@ -324,11 +324,39 @@
     "emmc_clock_guard": "passed",
     "python_tests": 20
   },
+  "sd_expansion_defaults": {
+    "driver_harness_executions": 134,
+    "full_card_write_default": true,
+    "hardware_defaults_tested": false,
+    "image_boot_options_required": false,
+    "kernel_revision": 9,
+    "mounted_write_config": "CONFIG_BLK_DEV_WRITE_MOUNTED=y",
+    "native_builds": "pending"
+  },
   "sd_full_card_write": {
     "actual_driver_harness_executions": 129,
     "default_enabled": false,
-    "hardware_expansion_tested": false,
-    "hardware_upgrade_tested": false,
+    "filesystem_expansion": {
+      "block_size": 4096,
+      "blocks": 7642624,
+      "boot_id": "b0779a67-781b-4ad4-8360-c615df9be314",
+      "boot_override": "bdev_allow_write_mounted=1",
+      "df_available": "27G",
+      "df_total": "29G",
+      "df_used": "501M",
+      "ext4_errors_count": 0,
+      "initial_error": "EBUSY opening mounted block device",
+      "kernel_config_default": "# CONFIG_BLK_DEV_WRITE_MOUNTED is not set",
+      "online": true,
+      "reboot_before_resize": "Applied the r8 mounted-write test boot option after partition growth",
+      "root_mount": "ext4 rw,noatime,mb_optimize_scan=0",
+      "state": "passed_with_boot_override"
+    },
+    "hardware_boot_id": "48176905-e945-41c2-a1e3-6539dd562fe8",
+    "hardware_expansion_tested": true,
+    "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7",
+    "hardware_partition_expansion_tested": true,
+    "hardware_upgrade_tested": true,
     "implementation_commit": "d028f15",
     "kernel_revision": 8,
     "local_suite": {
@@ -339,6 +367,14 @@
     "media_build": 11406239,
     "native_tests_passed": 21,
     "parameter": "bpi_m4_sd_cmd18.full_card_write=1",
+    "partition_expansion": {
+      "date": "2026-11-29",
+      "device": "/dev/mmcblk0p1",
+      "kernel_size_updated_online": true,
+      "new_sectors": 61140992,
+      "old_sectors": 2095104,
+      "start": 2048
+    },
     "regression_build": 11406240,
     "server_build": 11406237,
     "spi_update_required": false

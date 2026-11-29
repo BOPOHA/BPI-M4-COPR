@@ -107,7 +107,7 @@ static bool native_write;
 module_param(native_write, bool, 0444);
 MODULE_PARM_DESC(native_write, "Enable native CMD25 bursts inside the write gate; default CMD24 fallback");
 static bool write_enable;
-static bool full_card_write;
+static bool full_card_write = true;
 static unsigned long long scratch_start, scratch_sectors;
 static char *scratch_cid;
 module_param(write_enable, bool, 0444);
@@ -116,7 +116,7 @@ module_param(scratch_start, ullong, 0444);
 module_param(scratch_sectors, ullong, 0444);
 module_param(scratch_cid, charp, 0444);
 MODULE_PARM_DESC(write_enable, "Allow CID-bound CMD24/CMD25 writes; default false");
-MODULE_PARM_DESC(full_card_write, "Allow writes across the CID/capacity-bound card, including its partition table; default false");
+MODULE_PARM_DESC(full_card_write, "Allow writes across the CID/capacity-bound card, including its partition table; default true");
 MODULE_PARM_DESC(scratch_start, "First explicitly provisioned scratch sector (512-byte units)");
 MODULE_PARM_DESC(scratch_sectors, "Size of explicitly provisioned scratch range in sectors");
 MODULE_PARM_DESC(scratch_cid, "Exact lowercase 32-digit SDHC CID required for writes");
@@ -134,9 +134,9 @@ static bool sd_write_permitted(struct sd_probe *host, u32 sector, u32 blocks)
 		 card->raw_cid[1], card->raw_cid[2], card->raw_cid[3]);
 	if (strcmp(cid, scratch_cid))
 		return false;
-	/* SPI already supplies the full-card identity for native reads. Reuse it
-	 * only with an explicit boot-time opt-in, so growpart and resize2fs can
-	 * write the MBR and newly allocated space without changing live gates. */
+	/* Reuse the full-card identity supplied by SPI for native reads so
+	 * growpart and resize2fs can write the MBR and newly allocated space.
+	 * full_card_write=0 retains the original partition-bound policy. */
 	if (full_card_write)
 		return native_read && read_cid && !strcmp(cid, read_cid) &&
 			read_capacity == card->csd.capacity;

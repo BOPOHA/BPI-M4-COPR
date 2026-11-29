@@ -10,8 +10,9 @@ tested with the kernel-only package before ACPU activation; see MODES.md.
 After firmware activation, use physical power cycling until warm reset is
 qualified. Media HDMI/audio and eMMC boot remain unqualified.
 
-Kernel r8 supports optional CID/capacity-bound full-card SD writes, including
-sector zero, through `bpi_m4_sd_cmd18.full_card_write=1`. The default remains
-partition-bound. Existing SPI supplies the required card identity and capacity;
-no SPI reflash is needed. See [SD expansion](FIRST-BOOT.md). Hardware expansion
-validation is pending.
+Kernel r9 enables CID/capacity-bound full-card SD writes and mounted-device
+write opens by default. No IMAGE boot options are required for `growpart` or
+`resize2fs`; existing SPI supplies the required card identity and capacity.
+Media r8 passed online partition and filesystem growth with explicit test
+options on 2026-11-29. Native r9 build and default-setting hardware verification
+are pending. See [SD expansion](FIRST-BOOT.md).

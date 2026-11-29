@@ -42,15 +42,26 @@ explicit firmware download.
 See [MODES.md](MODES.md) for the observed RAM, CPU, root, network and handoff
 checks. Reboot after ACPU activation remains unqualified.
 
-The r8 full-card SD write change passed 129 actual-driver C harness executions:
-MBR CMD24/CMD25, growth beyond the old root, last-sector limits, mismatched
-identity/capacity, disabled write access, and completion/freeze faults. The
-local suite still passes 20/21 tests; the same existing RPM transaction-lock
-permission failure remains. COPR build 11406240 passed all 21 tests on native
-ARM64, including the RPM transaction-hook test. On-board `growpart`/`resize2fs` validation is pending.
+The r8 full-card SD write change passed 129 actual-driver C harness executions.
+COPR build 11406240 passed all 21 regressions, including the RPM hook test that
+fails locally on its temporary transaction lock. Both r8 kernels passed native
+compilation, DTB/ABI checks and matching devel external-module smoke checks.
 
-Both r8 kernels passed native compilation, DTB/ABI checks and the matching
-devel external-module smoke check. Server release is
-`7.3.5-bpi_m4_fc_p10.r8.798fc1ea62e4`; Media release is
-`7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7`. The published RPMs are ready for
-manual upgrade/reboot and SD-expansion testing; those hardware checks are pending.
+On 2026-11-29, the operator upgraded Media to
+`7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7`, rebooted and enabled the two test
+options `bpi_m4_sd_cmd18.full_card_write=1 bdev_allow_write_mounted=1`.
+Partition growth passed online, preserving start sector 2048 and expanding from
+2095104 to 61140992 sectors. After enabling the mounted-write option, ext4 grew
+online to 7642624 4 KiB blocks. `df -h /` reported 29G total, 501M used and 27G
+available. Root stayed mounted read/write during each operation. A reboot between steps
+applied the r8 mounted-write override; partition-size refresh itself needed no
+reboot. A read-only SSH check confirmed the grown root and zero ext4 errors.
+
+The initial `resize2fs` attempt returned EBUSY before resizing because the
+kernel disabled mounted-device write opens. The boot override fixed it.
+
+Kernel r9 makes both settings defaults. The base and required configuration
+set `CONFIG_BLK_DEV_WRITE_MOUNTED=y`, and the SD driver initializes
+`full_card_write=true`. Five additional actual-driver scenarios verify the
+source's default initialization, for 134 harness executions total. Native r9
+builds and hardware verification without explicit boot options are pending.

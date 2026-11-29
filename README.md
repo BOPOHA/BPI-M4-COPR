@@ -10,7 +10,7 @@ local regressions when their compiler and RPM tooling are already installed.
 No script starts sudo or authentication prompts.
 
 See [boot contract](docs/BOOT-CONTRACT.md) and [source provenance](docs/PROVENANCE.md).
-All seven native ARM64 pull builds passed; see [validation](docs/VALIDATION.md).
+Native ARM64 pull builds and hardware results are recorded in [validation](docs/VALIDATION.md).
 
 Licensing: extracted code retains GPL/LGPL and imported notices. Selected new
 standalone files use [As-Is Noncommercial terms](licenses/As-Is-Noncommercial.txt).
@@ -21,3 +21,17 @@ See [license scope](LICENSE.md).
 
 [COPR Git pull builds](docs/COPR-PULL.md) use the checked-in `.copr/Makefile`
 with source method `make_srpm`; COPR prepares SRPMs from this repository itself.
+
+Kernel r9 enables SD expansion settings by default in Server and Media; IMAGE
+needs no extra boot arguments. With `cloud-utils-growpart` and `e2fsprogs`
+installed, run on the board:
+
+```sh
+sudo growpart /dev/mmcblk0 1
+sudo resize2fs /dev/mmcblk0p1
+df -h /
+```
+
+Media r8 passed both operations with explicit test options, producing a 29G
+root filesystem on a 32 GB card. See [first boot and expansion](docs/FIRST-BOOT.md)
+for the measured output and r8-to-r9 upgrade instructions.

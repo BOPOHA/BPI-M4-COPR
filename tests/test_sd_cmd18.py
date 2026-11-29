@@ -1,6 +1,7 @@
 """Run native CMD18 and existing CMD25 through the actual controller code."""
 from pathlib import Path
 import subprocess
+import re
 import tempfile
 import unittest
 from tests.test_sd_fast import fast_harness
@@ -10,13 +11,16 @@ DRIVER = Path(__file__).resolve().parents[1] / 'src/linux/mmc'
 
 def harness(source):
     code = fast_harness(source)
+    full_card_default = re.search(r'^static bool full_card_write[^;]*;', source, re.M).group()
     code = code.replace('static bool write_enable=true, native_write=true;', '''
-static bool write_enable=true, native_write=true, native_read=true, full_card_write=false;
+static bool write_enable=true, native_write=true, native_read=true;
+FULL_CARD_DEFAULT
 static char *read_cid="413432534433324730002a677401128b";
 static unsigned long long read_capacity=108;
 #define length len
 #define for_each_sg(list,sg,count,n) for ((n)=0,(sg)=(list);(n)<(count);(n)++,(sg)++)
 ''')
+    code = code.replace('FULL_CARD_DEFAULT', full_card_default)
     code = code.replace('static int scenario;', 'static unsigned char *read_caller;\nstatic int scenario;')
     code = code.replace('    if (op==25) {', '''
     if (op==18) {
@@ -152,7 +156,8 @@ static unsigned long long read_capacity=108;
     code = code.replace('media+(arg-100)*512', 'media+(arg-media_start)*512')
     code = code.replace('    switch (scenario) {', '''
     if (scenario>=92) {
-        full_card_write=true; card.csd.capacity=read_capacity=228;
+        if (!(argc==3 && !strcmp(argv[2],"defaults"))) full_card_write=true;
+        card.csd.capacity=read_capacity=228;
         cmd.arg=media_start=0;
     }
     switch (scenario) {''')
@@ -198,7 +203,7 @@ static unsigned long long read_capacity=108;
     }
     bool success=''')
     code = code.replace('assert(argc==2); scenario=atoi(argv[1]);',
-                        'assert(argc==2 || argc==3); full_card_write=argc==3; scenario=atoi(argv[1]);')
+                        'assert(argc==2 || argc==3); if (!(argc==3 && !strcmp(argv[2],"defaults"))) full_card_write=argc==3; scenario=atoi(argv[1]);')
     return code
 
 
@@ -215,3 +220,6 @@ class NativeReadTests(unittest.TestCase):
             for scenario in [0, *range(10, 21), 31, 33]:
                 with self.subTest(full_card_write=True, scenario=scenario):
                     subprocess.run([str(p/'test'),str(scenario),'full-card'],check=True)
+            for scenario in range(92, 97):
+                with self.subTest(kernel_defaults=True, scenario=scenario):
+                    subprocess.run([str(p/'test'),str(scenario),'defaults'],check=True)
