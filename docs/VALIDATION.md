@@ -14,6 +14,9 @@ The following COPR Git pull builds passed on fedora-45-aarch64:
 | Explicit firmware downloader (no vendor blob) | 11405703 |
 | Minimal Media metapackage and board support | 11405746 |
 | Kernel-only Media selection / SD boot | 11405747 |
+| r8 Server kernel/devel, full-card SD option | 11406237 |
+| r8 Media kernel/devel, full-card SD option | 11406239 |
+| r8 native regression checks (21 tests) | 11406240 |
 
 The suite passed 20 Python regressions and the compiled eMMC clock guard.
 Both kernels passed ABI, DTB and native module smoke checks. The signed Server
@@ -45,3 +48,9 @@ identity/capacity, disabled write access, and completion/freeze faults. The
 local suite still passes 20/21 tests; the same existing RPM transaction-lock
 permission failure remains. COPR build 11406240 passed all 21 tests on native
 ARM64, including the RPM transaction-hook test. On-board `growpart`/`resize2fs` validation is pending.
+
+Both r8 kernels passed native compilation, DTB/ABI checks and the matching
+devel external-module smoke check. Server release is
+`7.3.5-bpi_m4_fc_p10.r8.798fc1ea62e4`; Media release is
+`7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7`. The published RPMs are ready for
+manual upgrade/reboot and SD-expansion testing; those hardware checks are pending.
