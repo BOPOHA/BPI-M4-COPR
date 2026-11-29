@@ -17,6 +17,9 @@ The following COPR Git pull builds passed on fedora-45-aarch64:
 | r8 Server kernel/devel, full-card SD option | 11406237 |
 | r8 Media kernel/devel, full-card SD option | 11406239 |
 | r8 native regression checks (21 tests) | 11406240 |
+| r9 Server kernel/devel, SD expansion defaults | 11406373 |
+| r9 Media kernel/devel, SD expansion defaults | 11406375 |
+| r9 native regression checks (21 tests) | 11406382 |
 
 The suite passed 20 Python regressions and the compiled eMMC clock guard.
 Both kernels passed ABI, DTB and native module smoke checks. The signed Server
@@ -63,5 +66,10 @@ kernel disabled mounted-device write opens. The boot override fixed it.
 Kernel r9 makes both settings defaults. The base and required configuration
 set `CONFIG_BLK_DEV_WRITE_MOUNTED=y`, and the SD driver initializes
 `full_card_write=true`. Five additional actual-driver scenarios verify the
-source's default initialization, for 134 harness executions total. Native r9
-builds and hardware verification without explicit boot options are pending.
+source's default initialization, for 134 harness executions total. Both native r9
+kernel builds and their matching devel module checks passed. Build 11406382
+passed all 21 regressions and the eMMC clock guard. Server
+`7.3.5-9.d081cfd88630.bpi_m4.fc45` and Media
+`7.3.5-9.d0f2b348dea1.bpi_m4.fc45`, with matching devel RPMs, are published
+and present in COPR repository metadata. Hardware verification of the defaults
+without explicit boot options remains pending; the measured expansion used r8.

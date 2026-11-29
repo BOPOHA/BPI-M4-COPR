@@ -35,3 +35,7 @@ df -h /
 Media r8 passed both operations with explicit test options, producing a 29G
 root filesystem on a 32 GB card. See [first boot and expansion](docs/FIRST-BOOT.md)
 for the measured output and r8-to-r9 upgrade instructions.
+
+[Writable eMMC implementation TODO](docs/EMMC-RW.md) records the current
+read-only driver, authorized development-board tests and the steps to an
+internal-eMMC OS root. SPI reader and IMAGE installation are separate work.

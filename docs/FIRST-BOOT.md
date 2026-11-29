@@ -50,9 +50,24 @@ opens were disabled. The boot override fixed it; r9 enables the corresponding
 `CONFIG_BLK_DEV_WRITE_MOUNTED=y` setting and defaults `full_card_write` to true.
 The 134 actual-driver harness executions cover default MBR writes, new space,
 card limits, identity mismatches, explicit partition-bound opt-out and transfer
-faults. Native r9 builds and hardware verification of the defaults are pending.
+faults. Both native r9 kernel builds and all 21 regression tests passed; the kernel
+and devel RPMs are published. Hardware verification of the defaults remains
+pending. See [VALIDATION.md](VALIDATION.md).
 
 ## Upgrade an existing r8 test installation
+
+The published r9 packages are:
+
+| Mode | Exact kernel package |
+| --- | --- |
+| Server | `bpi-m4-kernel-7.3.5-9.d081cfd88630.bpi_m4.fc45.aarch64` |
+| Media | `bpi-m4-kernel-media-7.3.5-9.d0f2b348dea1.bpi_m4.fc45.aarch64` |
+
+For the current Media test installation, the operator runs:
+
+```sh
+sudo dnf --refresh --setopt=install_weak_deps=False install bpi-m4-kernel-media-7.3.5-9.d0f2b348dea1.bpi_m4.fc45.aarch64
+```
 
 Install the r9 kernel for the selected mode. Remove the two temporary test
 options from `/etc/bpi-m4/kernel-args`, preserving any other custom arguments,
