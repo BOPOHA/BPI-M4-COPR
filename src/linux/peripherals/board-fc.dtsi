@@ -101,3 +101,18 @@
         status = "disabled";
     };
 };
+
+// The boot NOR SFC is independent of the 40-pin header's DW SPI controller.
+&{/soc@0} {
+    // Preserve upstream ROM/rbus translations and add the boot NOR aperture.
+    ranges = <0x00000000 0x00000000 0x0001f000>,
+             <0x88100000 0x88100000 0x01000000>,
+             <0x98000000 0x98000000 0x68000000>;
+    boot_sfc: flash-controller@9801a800 {
+        compatible = "realtek,rtd1395-sfc";
+        reg = <0x9801a800 0x2c>, <0x88100000 0x01000000>;
+        reg-names = "regs", "flash";
+        realtek,sb2 = <&sb2>;
+        status = "okay";
+    };
+};

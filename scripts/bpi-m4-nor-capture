@@ -1,0 +1,63 @@
+#!/usr/bin/bash
+# Read-only boot NOR qualification. The user runs this manually on the board.
+set -euo pipefail
+umask 077
+die() { echo "$*" >&2; exit 1; }
+[[ $EUID == 0 ]] || die 'Run manually from the board administrator terminal.'
+[[ $# == 1 && $1 == /var/tmp/bpi-m4-nor-* ]] || die 'Usage: bpi-m4-nor-capture /var/tmp/bpi-m4-nor-NEW-TAG'
+work=$1
+[[ ! -e $work && ! -L $work ]] || die 'Capture directory must be new.'
+[[ -r /proc/mtd ]] || die 'No kernel MTD interface.'
+matches=()
+for sys in /sys/class/mtd/mtd[0-9]*; do
+    [[ ${sys##*/} =~ ^mtd[0-9]+$ ]] || continue
+    [[ -r $sys/name && $(cat "$sys/name") == bpi-m4-boot-nor ]] || continue
+    matches+=("$sys")
+done
+[[ ${#matches[@]} == 1 ]] || die 'Expected exactly one whole-chip boot NOR.'
+sys=${matches[0]}
+path=$(readlink -f "$sys")
+[[ $path == */9801a800.flash-controller/mtd/mtd* ]] || die 'Wrong controller mapping.'
+controller=${path%/mtd/*}
+[[ $(basename "$(readlink -f "$controller/driver")") == rtd1395-sfc ]] || die 'Wrong SFC driver.'
+[[ $(cat "$controller/jedec_id") == ef4018 ]] || die 'Unexpected JEDEC ID.'
+[[ $(cat "$sys/type") == nor && $(cat "$sys/size") == 16777216 && $(cat "$sys/erasesize") == 4096 ]] || die 'Unexpected NOR type or geometry.'
+device=/dev/${sys##*/}
+[[ -c $device && ! -L $device ]] || die 'Whole-chip character device is absent.'
+read -r major minor < <(stat -c '%t %T' "$device")
+[[ $((16#$major)):$((16#$minor)) == $(cat "$sys/dev") ]] || die 'Character device/sysfs numbers differ.'
+# Advisory lock also used by the userspace updater. Open only for reading.
+exec 9<"$device"
+flock -n 9 || die 'Another process holds the NOR lock.'
+mkdir -m 0700 "$work"
+{
+    printf 'kernel=%s\nboot_id=%s\ndevice=%s\nsysfs=%s\n' "$(uname -r)" "$(cat /proc/sys/kernel/random/boot_id)" "$device" "$path"
+    printf 'driver=%s\njedec_id=%s\n' "$(basename "$(readlink -f "$controller/driver")")" "$(cat "$controller/jedec_id")"
+    cat /proc/mtd
+    for field in name type size erasesize writesize flags dev; do
+        printf '%s=%s\n' "$field" "$(cat "$sys/$field")"
+    done
+    stat -c 'permissions=%a user=%U group=%G device_numbers=%t:%T' "$device"
+    printf 'cpus=%s\n' "$(cat /sys/devices/system/cpu/online)"
+    findmnt -no SOURCE,FSTYPE,OPTIONS /
+    findmnt -no SOURCE,FSTYPE,OPTIONS /mnt/emmc || true
+} > "$work/discovery.txt"
+for run in 1 2; do
+    # /dev/mtdN is only an input. These are complete 16 MiB character reads.
+    dd if="$device" of="$work/nor-$run.bin" bs=65536 count=256 iflag=fullblock status=progress
+    [[ $(stat -c %s "$work/nor-$run.bin") == 16777216 ]] || die 'Incomplete capture.'
+done
+hash_a=$(sha256sum "$work/nor-1.bin" | cut -d ' ' -f1)
+hash_b=$(sha256sum "$work/nor-2.bin" | cut -d ' ' -f1)
+[[ $hash_a == "$hash_b" ]] || die 'Complete NOR captures differ.'
+{
+    sha256sum "$work/nor-1.bin" "$work/nor-2.bin"
+    echo 'READ_ONLY_CAPTURE=PASS bytes_each=16777216'
+    echo 'Erase, program, rollback and bootloader cold-boot qualification remain pending.'
+} >> "$work/discovery.txt"
+cat "$work/discovery.txt"
+# Publish metadata only; full chip captures remain private in the 0700 directory.
+report=$(mktemp /var/tmp/bpi-m4-nor-report.XXXXXXXX)
+cat "$work/discovery.txt" > "$report"
+chmod 0644 "$report"
+printf 'Public metadata: %s\nPrivate captures: %s\n' "$report" "$work"

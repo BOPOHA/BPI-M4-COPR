@@ -14,6 +14,9 @@ kept beside the imported files.
 - `src/linux/mmc`: local GPL-2.0-only Realtek SD controller implementation.
   Protocol reference: BPI-SINOVOIP/BPI-M4-bsp revision
   `25f5b88ec4ba34029f964693dc34028b26e6c67c`.
+- `src/linux/spi-nor`: local GPL-2.0-only RTD1395 boot SFC implementation.
+  The pinned official BSP audit and reference hashes are in its
+  `provenance.json`; see [SPI-NOR.md](SPI-NOR.md).
 - `src/linux/ethernet`: GPL-2.0-or-later r8169-derived Realtek platform port.
   Source notices retain ShuChen, Francois Romieu and other contributors.
 - `src/linux/peripherals`: adapted clock, interrupt, eMMC and ACPU sources,

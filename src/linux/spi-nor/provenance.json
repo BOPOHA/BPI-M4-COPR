@@ -1,0 +1,32 @@
+{
+  "implementation": "Local GPL-2.0-only SPI-NOR controller; reference source is not imported",
+  "reference_repository": "https://github.com/BPI-SINOVOIP/BPI-M4-bsp",
+  "reference_revision": "25f5b88ec4ba34029f964693dc34028b26e6c67c",
+  "references": [
+    {
+      "path": "linux-rtk/drivers/mtd/chips/rtk_sfc.c",
+      "url": "https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/linux-rtk/drivers/mtd/chips/rtk_sfc.c",
+      "sha256": "793d04b88f90e409a09425984e990a6ca5670420a388afb9f5ace72129681c90"
+    },
+    {
+      "path": "linux-rtk/drivers/mtd/chips/rtk_sfc.h",
+      "url": "https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/linux-rtk/drivers/mtd/chips/rtk_sfc.h",
+      "sha256": "d6791f99fa9af948202294354398ce19b290d3f4bb9a08641460448dbe0b26da"
+    },
+    {
+      "path": "linux-rtk/arch/arm64/boot/dts/realtek/rtd139x/rtd-139x.dtsi",
+      "url": "https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/linux-rtk/arch/arm64/boot/dts/realtek/rtd139x/rtd-139x.dtsi",
+      "sha256": "7a750bf0f535b87ba66cd2eef0070eb20b6c1767a6f9ed6d8aec751f9f9ed683"
+    },
+    {
+      "path": "linux-rtk/arch/arm64/boot/dts/realtek/rtd139x/rtd-1395-bananapi-m4-2GB.dts",
+      "url": "https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/linux-rtk/arch/arm64/boot/dts/realtek/rtd139x/rtd-1395-bananapi-m4-2GB.dts",
+      "sha256": "86c0d3822e3612f7ecf06cd763ad038bd6786a8d69624a8380af557cb9c074aa"
+    },
+    {
+      "path": "u-boot-rtk/common/cmd_rtkspi.c",
+      "url": "https://raw.githubusercontent.com/BPI-SINOVOIP/BPI-M4-bsp/25f5b88ec4ba34029f964693dc34028b26e6c67c/u-boot-rtk/common/cmd_rtkspi.c",
+      "sha256": "05861a0896df92c3d3a4c4f42cbdb8b16b34f1e12f854b231ad22d89cca98e85"
+    }
+  ]
+}

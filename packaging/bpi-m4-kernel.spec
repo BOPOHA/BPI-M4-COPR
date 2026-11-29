@@ -58,6 +58,7 @@ Patch71: 60-emmc-bounded-write.patch
 Patch72: 61-emmc-write-completion.patch
 Patch73: 62-emmc-metadata-writes.patch
 Patch74: 63-emmc-no-erase-queues.patch
+Patch80: 80-rtd1395-sfc.patch
 %if %{with media}
 Patch90: firmware-display.patch
 %endif
@@ -123,6 +124,7 @@ port="$inputs/src/linux/peripherals"
 for file in bpi-m4-sd-cmd18.c write-policy.h; do
   install -Dpm0644 "$inputs/src/linux/mmc/$file" "drivers/mmc/host/$file"
 done
+install -Dpm0644 "$inputs/src/linux/spi-nor/rtd1395-sfc.c" drivers/mtd/spi-nor/controllers/rtd1395-sfc.c
 install -Dpm0644 "$inputs/src/linux/ethernet/rtd1395-ethernet.c" drivers/net/ethernet/realtek/bpi-m4-ethernet.c
 cp -a "$port/drivers/." .
 board=arch/arm64/boot/dts/realtek/bpi-m4-fc.dts
@@ -203,6 +205,11 @@ dest="%{buildroot}%{bpi_artifact_dir}"
 modules="%{buildroot}/usr/lib/modules/%{bpi_kernel_release}"
 mapfile -d '' built_modules < <(find "$modules" -type f -name '*.ko' -print0)
 test "${#built_modules[@]}" -gt 0
+test -s "$modules/kernel/drivers/mtd/spi-nor/controllers/rtd1395-sfc.ko"
+test "$(fdtget -t x "$dest/board.dtb" /soc@0/flash-controller@9801a800 reg)" = '9801a800 2c 88100000 1000000'
+test "$(fdtget -t s "$dest/board.dtb" /soc@0/flash-controller@9801a800 compatible)" = 'realtek,rtd1395-sfc'
+test "$(fdtget -t x "$dest/board.dtb" /soc@0 ranges)" = '0 0 1f000 88100000 88100000 1000000 98000000 98000000 68000000'
+
 for module in "${built_modules[@]}"; do
   vermagic=$(modinfo -F vermagic "$module")
   case "$vermagic" in
