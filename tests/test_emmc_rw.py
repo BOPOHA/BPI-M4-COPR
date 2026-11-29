@@ -15,7 +15,8 @@ class EmmcWriteTests(unittest.TestCase):
             driver = work / 'drivers/mmc/host/emmc-rtd129x.c'
             driver.parent.mkdir(parents=True)
             driver.write_bytes((ROOT / 'src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c').read_bytes())
-            for name in ('50-emmc-clock-handoff.patch', '60-emmc-bounded-write.patch'):
+            for name in ('50-emmc-clock-handoff.patch', '60-emmc-bounded-write.patch',
+                         '61-emmc-write-completion.patch'):
                 patch = (ROOT / 'patches/linux' / name).read_text()
                 # Only the controller file is needed for this harness. The core
                 # cache quirk is applied and compiled by both native RPM builds.
@@ -43,6 +44,6 @@ class EmmcWriteTests(unittest.TestCase):
             subprocess.run(['gcc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                             '-I', str(work), str(ROOT / 'tests/emmc-rw-harness.c'),
                             '-o', str(executable)], check=True)
-            for scenario in range(92):
+            for scenario in range(104):
                 with self.subTest(scenario=scenario):
                     subprocess.run([str(executable), str(scenario)], check=True)

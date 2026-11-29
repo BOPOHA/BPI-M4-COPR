@@ -1,0 +1,87 @@
+--- a/drivers/mmc/host/emmc-rtd129x.c
++++ b/drivers/mmc/host/emmc-rtd129x.c
+@@ -215,6 +215,9 @@
+ static bool write_enable;
+ module_param(write_enable, bool, 0444);
+ MODULE_PARM_DESC(write_enable, "Opt in to CID/capacity/range-bound user-area writes");
++static bool full_user_write;
++module_param(full_user_write, bool, 0444);
++MODULE_PARM_DESC(full_user_write, "Explicitly allow the entire verified user area; scratch parameters must be unset");
+ static char *scratch_cid;
+ module_param(scratch_cid, charp, 0444);
+ MODULE_PARM_DESC(scratch_cid, "Exact 32-hex-digit eMMC CID for write qualification");
+@@ -231,9 +234,11 @@
+ 	char cid[33];
+ 
+ 	if (!write_enable || !card || !mmc_card_mmc(card) || !scratch_cid ||
+-	    strlen(scratch_cid) != 32 || !user_sectors || user_sectors > U32_MAX ||
+-	    !scratch_start || !scratch_sectors || scratch_start >= user_sectors ||
+-	    scratch_sectors > user_sectors - scratch_start)
++	    strlen(scratch_cid) != 32 || !user_sectors || user_sectors > U32_MAX)
++		return false;
++	if (full_user_write ? (scratch_start || scratch_sectors) :
++	    (!scratch_start || !scratch_sectors || scratch_start >= user_sectors ||
++	     scratch_sectors > user_sectors - scratch_start))
+ 		return false;
+ 	snprintf(cid, sizeof(cid), "%08x%08x%08x%08x", card->raw_cid[0],
+ 		 card->raw_cid[1], card->raw_cid[2], card->raw_cid[3]);
+@@ -314,9 +319,12 @@
+ 	if (write) {
+ 		u64 sector = mrq->cmd->arg;
+ 
+-		return d && d->flags == MMC_DATA_WRITE && em_write_card(h) &&
+-			(op != MMC_WRITE_BLOCK || d->blocks == 1) &&
+-			sector >= scratch_start && sector - scratch_start < scratch_sectors &&
++		if (!d || d->flags != MMC_DATA_WRITE || !em_write_card(h) ||
++		    (op == MMC_WRITE_BLOCK && d->blocks != 1))
++			return false;
++		if (full_user_write)
++			return sector < user_sectors && d->blocks <= user_sectors - sector;
++		return sector >= scratch_start && sector - scratch_start < scratch_sectors &&
+ 			d->blocks <= scratch_sectors - (sector - scratch_start);
+ 	}
+ 	if (d && d->flags != MMC_DATA_READ)
+@@ -652,23 +660,28 @@
+  * emptying the FIFO into DDR then, and the data is not there to read, nor
+  * may the next transfer start. It is done once it has moved every byte and
+  * the wrapper has raised DMA_DONE -- which the BSP and u-boot wait for, but
+- * which comes for every descriptor. A write's data has all been read by
+- * the time the card has it.
++ * which comes for every read descriptor. The wrapper did not assert DMA_DONE
++ * for the development card's CMD24 despite DTO and the full byte count.
++ * Writes instead require every memory/FIFO byte plus an empty FIFO after DTO;
++ * CMD13 must then confirm error-free READY_FOR_DATA/TRAN before acknowledgement.
+  */
+ static int em_wait_dma(struct em_host *h, struct mmc_data *data)
+ {
+ 	u32 total = data->blksz * data->blocks, isr;
++	bool write = data->flags == MMC_DATA_WRITE;
+ 	int ret;
+ 
+-	ret = read_poll_timeout_atomic(readl, isr, (isr & ISR_DMA_DONE) &&
+-				       em_read(h, EM_TBBCNT) == total,
++	ret = read_poll_timeout_atomic(readl, isr, em_read(h, EM_TBBCNT) == total &&
++				       (write ? !(em_read(h, EM_STATUS) & STATUS_FIFO_COUNT) :
++						(isr & ISR_DMA_DONE)),
+ 				       1, 5000, false, h->base + EM_ISR);
+  dma_rmb();
+- /* This wrapper leaves OWN set; completion uses DMA_DONE plus byte count. */
++ /* This wrapper leaves OWN set; never use OWN as a completion indication. */
+ 	writel(ISR_DMA_DONE, h->base + EM_ISR);
+ 	if (ret || (em_read(h, EM_IDSTS) & IDSTS_ERROR)) {
+-		dev_err(h->dev, "DMA not done: %u of %u bytes, ISR %08x\n",
+-			em_read(h, EM_TBBCNT), total, isr);
++		dev_err(h->dev, "%s DMA not done: %u of %u bytes, ISR %08x STATUS %08x IDSTS %08x\n",
++			write ? "write" : "read", em_read(h, EM_TBBCNT), total, isr,
++			em_read(h, EM_STATUS), em_read(h, EM_IDSTS));
+ 		return -EIO;
+ 	}
+ 	return 0;
+@@ -713,6 +726,7 @@
+ 			return;
+ 		em_read_resp(h, cmd);
+ 		if (em_response_is_r1(cmd) && em_r1_error(cmd->resp[0])) {
++			dev_err(h->dev, "CMD%u R1 error: %08x\n", cmd->opcode, cmd->resp[0]);
+ 			cmd->error = -EIO;
+ 			if (h->mrq->data)
+ 				em_end_data(h, h->mrq->data, -EIO);

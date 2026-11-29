@@ -106,6 +106,7 @@ static unsigned long jiffies;
 #define time_after_eq(a,b) (!time_before(a,b))
 static void *system_wq;
 static bool write_enable = true;
+static bool full_user_write;
 static char *scratch_cid = "150100384754463452067cbd8cc79813";
 static unsigned long long user_sectors = 15269888, scratch_start = 100, scratch_sectors = 16;
 
@@ -346,6 +347,18 @@ int main(int argc, char **argv)
     case 89: cmd.flags|=MMC_RSP_136; reject=true; break;
     case 90: sbc.flags=0; mrq.sbc=&sbc; reject=true; break;
     case 91: stop.flags=0; reject=true; break;
+    case 92: full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=0; break;
+    case 93: full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=user_sectors-8; break;
+    case 94: full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=user_sectors-7; reject=true; break;
+    case 95: full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=user_sectors; reject=true; break;
+    case 96: full_user_write=true; reject=true; break; /* conflicting scratch parameters */
+    case 97: full_user_write=true; scratch_start=scratch_sectors=0; card.raw_cid[0]++; reject=true; break;
+    case 98: full_user_write=true; scratch_start=scratch_sectors=0; card.ext_csd.sectors--; reject=true; break;
+    case 99: data.flags=MMC_DATA_READ; cmd.opcode=18; read=true; fault=true; break;
+    case 100: fault=true; break; /* extra bytes are not an exact completion */
+    case 101: full_user_write=true; scratch_start=scratch_sectors=0; write_enable=false; reject=true; break;
+    case 102: full_user_write=true; scratch_start=scratch_sectors=0; user_sectors=0; reject=true; break;
+    case 103: full_user_write=true; scratch_start=scratch_sectors=0; card.ext_csd.cache_ctrl=1; reject=true; break;
     default: abort();
     }
 
@@ -400,13 +413,16 @@ int main(int argc, char **argv)
     }
     if (scenario==86) { advance(&h,INT_DCRC,false); goto failed; }
     put_register(EM_RESP1,scenario==39 ? BIT(22) : READY);
-    put_register(EM_ISR,scenario==40 ? 0 : ISR_DMA_DONE);
-    put_register(EM_TBBCNT,scenario==41 ? data.blocks*512-1 : data.blocks*512);
+    /* Measured write behavior: DMA_DONE absent, DTO/count still complete. */
+    put_register(EM_ISR,read && scenario!=99 ? ISR_DMA_DONE : 0x0c);
+    put_register(EM_STATUS,scenario==40 ? BIT(17) : 0); /* FIFO must be empty */
+    put_register(EM_TBBCNT,scenario==41 ? data.blocks*512-1 : scenario==100 ? data.blocks*512+1 : data.blocks*512);
     put_register(EM_IDSTS,scenario==42 ? BIT(2) : 0);
     status_response=(7<<9);
     advance(&h,scenario==43 ? INT_DCRC : scenario==68 ? INT_ACD : scenario==69 ? INT_DTO :
                 INT_DTO|(mrq.sbc ? 0 : INT_ACD),false);
     if (scenario>=39 && scenario<=43) goto failed;
+    if (scenario==99 || scenario==100) goto failed;
     if (!read) {
         assert(h.state==ST_BUSY && !data.bytes_xfered && !report_count);
         assert(commands[command_count-1]==13 && readl(registers+EM_CMDARG)==card.rca<<16);

@@ -1,8 +1,10 @@
 # TODO: writable eMMC and an internal-eMMC OS root
 
-Status: scratch-write implementation in progress, 2026-11-29. The installed
-kernel still reads eMMC only. A local driver draft passes 92 controller-harness
-scenarios; native builds, hardware writes and an eMMC OS boot remain pending.
+Status: hardware qualification in progress, 2026-11-29. Both r10 native builds
+and all 22 native regressions passed. Media r10 booted from SD and passed RO
+tests, but its first scratch write froze on a missing DMA_DONE signal. The r11
+candidate corrects write completion and passes 104 local harness scenarios.
+RW qualification and an eMMC OS boot remain pending.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -10,22 +12,30 @@ rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SP
 ## Current implementation
 
 `patches/linux/60-emmc-bounded-write.patch` is registered as Patch71 for both
-kernel profiles, with update release 10. It leaves the authenticated import
-unchanged and adds CMD24/CMD25 transfers of up to one 4 KiB page. Writes copy
+kernel profiles; Patch72, `61-emmc-write-completion.patch`, is the r11 follow-up.
+They leave the authenticated import
+unchanged and add CMD24/CMD25 transfers of up to one 4 KiB page. Writes copy
 the scatterlist into the coherent bounce buffer before DMA publication;
-completion waits for DTO, auto-stop when required, DMA_DONE, the exact byte
-count and error-free CMD13 READY_FOR_DATA/TRAN. Failed controller transfers
+completion waits for DTO, auto-stop when required, the exact byte count and
+error-free CMD13 READY_FOR_DATA/TRAN. Reads also require DMA_DONE; writes require
+an empty FIFO because the measured CMD24 did not assert the read-side wrapper
+signal. Failed controller transfers
 freeze subsequent I/O and retain DMA storage until physical reset.
 
 The immutable module parameters are `write_enable`, `scratch_cid`,
-`user_sectors`, `scratch_start` and `scratch_sectors`. All default to disabled
+`user_sectors`, `scratch_start`, `scratch_sectors` and `full_user_write`. All default to disabled
 or unset. Write qualification requires an exact lower-case 32-digit CID, the
 measured EXT_CSD capacity, a nonzero scratch interval within the user area,
 512-byte sector addressing, the user partition and disabled volatile cache.
 The card remains RO until EXT_CSD confirms those conditions. Every write
-rechecks identity, capacity and range. Sector zero is deliberately excluded
-from this scratch-only stage; MBR/full-user-area qualification is later work.
+rechecks identity, capacity and range. Scratch mode excludes sector zero.
+`full_user_write=1` permits the entire verified user area, including its MBR,
+only when both scratch parameters are unset; this mode is qualified after
+scratch writes and persistence pass.
 Reinitialization clears write qualification; resume support is not qualified.
+Module unload gates the controller clock, and immediate reload fails its
+pre-clock identity check with `-22`. Activate a changed immutable policy by
+rebooting through the firmware clock handoff rather than reloading the module.
 
 A new `MMC_QUIRK_NO_MMC_CACHE` keeps the MMC core from enabling this host's
 volatile cache. Cache enable/flush switches, partition switches, reliable-write
@@ -34,13 +44,23 @@ short and long power-off notifications are accepted, with busy polling left
 to the MMC core. Their physical shutdown behavior still needs qualification.
 
 `tests/test_emmc_rw.py` compiles the actual patched functions with
-`tests/emmc-rw-harness.c`. Its 92 scenarios cover both transfer directions,
+`tests/emmc-rw-harness.c`. Its 104 scenarios cover both transfer directions,
 single/multiple blocks, CMD23/STOP, SG validation, identity and capacity
 mismatches, scratch boundaries, R1/CRC/DMA failures, programming state and
 timeouts, stale callbacks and frozen-host reuse. Local validation passes the
 clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
 temporary transaction-lock `Permission denied`, including outside the sandbox.
-No native r10 builds have been submitted and no eMMC writes have been performed.
+R10 native builds 11406490/11406491 and regression build 11406489 passed; the
+native RPM-hook regression also passed. The installed Media version is
+`7.3.5-10.1a6ca69d200e.bpi_m4.fc45`. R11 native builds are pending.
+
+R10 RO tests rejected a write and compared two direct reads of both the first
+and last 16 MiB. Hashes matched the r8 baseline. After scratch opt-in and reboot,
+the first 512-byte CMD24 at sector 32776 reached DTO and 512/512 transferred
+bytes, but wrapper ISR was `0000000c` without DMA_DONE. The driver returned EIO,
+froze the host and retained DMA storage; later block-layer recovery attempts
+also failed closed. SD remained mounted RW. A physical power cycle was requested
+before any further eMMC tests; this transfer has not been claimed successful.
 
 ## Decisions and authorization
 
@@ -106,7 +126,7 @@ privileged kernel diagnostics still need collecting before write tests.
 | --- | --- |
 | `src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c` | Pristine imported driver; use a new patch rather than altering its hash receipt |
 | `patches/linux/50-emmc-clock-handoff.patch` | Keep inherited 80/100/200 MHz validation and unchanged PLL/pad phases |
-| `patches/linux/60-emmc-bounded-write.patch`, `packaging/bpi-m4-kernel.spec` | Scratch-write draft registered as Patch71; native Server/Media builds pending |
+| `patches/linux/60-emmc-bounded-write.patch`, `patches/linux/61-emmc-write-completion.patch`, `packaging/bpi-m4-kernel.spec` | R10 scratch driver published; r11 completion/full-user-area candidate registered as Patch72 |
 | `src/linux/peripherals/fc.config`, `config/kernel.required.config` | Both currently require modular eMMC; resolve early-boot requirements deliberately |
 | `config/kernel.config` | Base says eMMC=y, but fc.config overrides it to m; inspect the final packaged config |
 | `src/linux/peripherals/board-fc.dtsi` | Existing eMMC node, compatible `bananapi,bpi-m4-emmc-test`, bus-width=1, max-frequency=20000000 |

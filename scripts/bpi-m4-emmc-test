@@ -1,0 +1,146 @@
+#!/usr/bin/bash
+# Development-board qualification only. Run as root on the board, never the host.
+set -euo pipefail
+mode=${1:?Usage: bpi-m4-emmc-test ro|scratch-write|scratch-verify|fs-create|fs-verify}
+work=/var/tmp/bpi-m4-emmc-rw
+expected_cid=150100384754463452067cbd8cc79813
+expected_sectors=15269888
+scratch_start=32768
+scratch_sectors=32768
+
+die() { echo "$*" >&2; exit 1; }
+same_bytes() {
+    [[ $(sha256sum "$1" | cut -d ' ' -f1) == $(sha256sum "$2" | cut -d ' ' -f1) ]] || \
+        die "Readback mismatch: $1 vs $2"
+}
+[[ $EUID == 0 ]] || die 'Run as root on the development board.'
+case $mode in ro|scratch-write|scratch-verify|fs-create|fs-verify) ;; *) die 'Unknown test mode.' ;; esac
+[[ $(findmnt -n -o SOURCE /) == /dev/mmcblk0p1 ]] || die 'Expected SD root is absent.'
+[[ $(cat /sys/class/block/mmcblk0/device/type) == SD ]] || die 'Root card is not SD.'
+[[ $(cat /sys/class/block/mmcblk0/device/cid) == 413432534433324730002a677401128b ]] || die 'Unexpected recovery SD CID.'
+[[ $(findmnt -n -o OPTIONS /) == *rw* ]] || die 'Recovery SD root is not writable.'
+
+matches=()
+for sys in /sys/class/block/mmcblk*; do
+    [[ ! -f $sys/partition ]] || continue
+    [[ -f $sys/device/type && $(cat "$sys/device/type") == MMC ]] || continue
+    [[ $(cat "$sys/device/cid") == "$expected_cid" ]] || continue
+    matches+=("$sys")
+done
+[[ ${#matches[@]} == 1 ]] || die 'Expected exactly one eMMC CID match.'
+sys=${matches[0]}
+[[ $(readlink -f "$sys/device") == */98012000.mmc/* ]] || die 'Wrong eMMC controller.'
+[[ $(cat "$sys/size") == "$expected_sectors" ]] || die 'Wrong eMMC capacity.'
+device=/dev/${sys##*/}
+[[ -b $device ]] || die 'eMMC block device is absent.'
+[[ -z $(lsblk -nr -o MOUNTPOINTS "$device" | tr -d '[:space:]') ]] || die 'eMMC is mounted.'
+for node in "$sys" "$sys"p*; do
+    [[ -d $node ]] || continue
+    [[ -z $(ls -A "$node/holders") ]] || die 'eMMC has active block-device holders.'
+done
+if [[ -f /proc/swaps ]]; then
+    ! grep -q "${device}" /proc/swaps || die 'eMMC is used as swap.'
+fi
+mkdir -p "$work"
+exec 9>"$work/test.lock"
+flock -n 9 || die 'Another eMMC qualification test is running.'
+printf 'kernel=%s device=%s cid=%s sectors=%s ro=%s mode=%s\n' \
+    "$(uname -r)" "$device" "$expected_cid" "$expected_sectors" "$(cat "$sys/ro")" "$mode"
+
+if [[ $mode == ro ]]; then
+    [[ $(cat "$sys/ro") == 1 ]] || die 'RO test requires a read-only device.'
+    dd if=/dev/zero of="$work/ro-pattern.bin" bs=512 count=1 status=none
+    if dd if="$work/ro-pattern.bin" of="$device" bs=512 seek="$scratch_start" \
+        oflag=direct conv=notrunc,fsync status=none; then
+        die 'RO device unexpectedly accepted a write.'
+    fi
+    for edge in first last; do
+        offset=0
+        [[ $edge == first ]] || offset=$(((expected_sectors - 32768) / 8))
+        for run in 1 2; do
+            dd if="$device" of="$work/$edge-$run.bin" bs=4096 skip="$offset" \
+                count=4096 iflag=direct status=none
+        done
+        same_bytes "$work/$edge-1.bin" "$work/$edge-2.bin"
+        sha256sum "$work/$edge-1.bin"
+    done
+    echo 'RO: rejected write and repeated first/last 16 MiB reads passed.'
+    exit 0
+fi
+
+params=/sys/module/emmc_rtd129x/parameters
+[[ $(cat "$sys/ro") == 0 ]] || die 'RW test requires a writable eMMC device.'
+[[ $(cat "$params/write_enable") == Y ]] || die 'Write opt-in is disabled.'
+[[ $(cat "$params/scratch_cid") == "$expected_cid" ]] || die 'Driver CID policy mismatch.'
+[[ $(cat "$params/user_sectors") == "$expected_sectors" ]] || die 'Driver capacity policy mismatch.'
+
+if [[ $mode == fs-create || $mode == fs-verify ]]; then
+    [[ $(cat "$params/full_user_write") == Y ]] || die 'Full user-area write opt-in is disabled.'
+    [[ $(cat "$params/scratch_start") == 0 && $(cat "$params/scratch_sectors") == 0 ]] || die 'Conflicting scratch policy.'
+    partition=${device}p1
+    mountpoint=/mnt/bpi-m4-emmc-rw-test
+    if [[ $mode == fs-create ]]; then
+        # Distinct from the recovery SD's dfe5c4b2-01 identity. No boot/RPMB writes.
+        printf 'label: dos\nlabel-id: 0xee4c2026\nunit: sectors\n\nstart=2048,type=83\n' | \
+            sfdisk --wipe always --wipe-partitions always "$device"
+        udevadm settle
+        [[ -b $partition ]] || die 'eMMC partition device did not appear.'
+        # The pilot does not implement discard; make all initialization writes explicit.
+        mkfs.ext4 -F -E nodiscard,lazy_itable_init=0,lazy_journal_init=0 -L BPI-M4-EMMC-RW "$partition"
+        dd if=/dev/urandom of="$work/fs-persist.bin" bs=1048576 count=32 status=none
+    fi
+    [[ -b $partition && -f $work/fs-persist.bin ]] || die 'Filesystem persistence inputs are absent.'
+    [[ $(blkid -s PARTUUID -o value "$partition") == ee4c2026-01 ]] || die 'Unexpected eMMC partition identity.'
+    [[ $(blkid -s UUID -o value "$partition") != $(blkid -s UUID -o value /dev/mmcblk0p1) ]] || die 'Duplicate SD/eMMC filesystem UUID.'
+    mkdir -p "$mountpoint"
+    for run in 1 2; do
+        mount -o rw,nodiscard "$partition" "$mountpoint"
+        [[ $(findmnt -n -o SOURCE --target "$mountpoint") == "$partition" ]] || die 'Unexpected mounted source.'
+        [[ $(findmnt -n -o FSTYPE --target "$mountpoint") == ext4 ]] || die 'Unexpected filesystem type.'
+        [[ $(findmnt -n -o OPTIONS --target "$mountpoint") == *rw* ]] || die 'Filesystem is not writable.'
+        if [[ $mode == fs-create && $run == 1 ]]; then
+            dd if="$work/fs-persist.bin" of="$mountpoint/persist.bin" bs=4096 \
+                oflag=direct conv=fsync status=progress
+        fi
+        dd if="$mountpoint/persist.bin" of="$work/fs-readback.bin" bs=4096 \
+            iflag=direct status=progress
+        same_bytes "$work/fs-persist.bin" "$work/fs-readback.bin"
+        printf 'eMMC RW mount %s kernel %s\n' "$run" "$(uname -r)" > "$mountpoint/create-delete.txt"
+        cat "$mountpoint/create-delete.txt"
+        rm "$mountpoint/create-delete.txt"
+        sync
+        df -h "$mountpoint"
+        umount "$mountpoint"
+    done
+    e2fsck -fn "$partition"
+    sha256sum "$work/fs-persist.bin" "$work/fs-readback.bin"
+    echo 'eMMC MBR/ext4: RW mounts, 32 MiB direct readback, fsync, create/delete and clean unmount passed.'
+    exit 0
+fi
+
+[[ $(cat "$params/scratch_start") == "$scratch_start" ]] || die 'Driver scratch start mismatch.'
+[[ $(cat "$params/scratch_sectors") == "$scratch_sectors" ]] || die 'Driver scratch length mismatch.'
+
+if [[ $mode == scratch-write ]]; then
+    for blocks in 1 2 8; do
+        block_offset=$((scratch_start+blocks*8))
+        dd if=/dev/urandom of="$work/pattern-$blocks.bin" bs=512 count="$blocks" status=none
+        dd if="$work/pattern-$blocks.bin" of="$device" bs="$((blocks*512))" seek="$((block_offset/blocks))" \
+            count=1 oflag=direct conv=notrunc,fsync status=none
+        dd if="$device" of="$work/readback-$blocks.bin" bs="$((blocks*512))" skip="$((block_offset/blocks))" \
+            count=1 iflag=direct status=none
+        same_bytes "$work/pattern-$blocks.bin" "$work/readback-$blocks.bin"
+        echo "Scratch $blocks-block write/readback passed."
+    done
+    dd if=/dev/urandom of="$work/persist.bin" bs=1048576 count=16 status=none
+    # 4 KiB writes exercise CMD25 rather than eight separate CMD24 requests.
+    dd if="$work/persist.bin" of="$device" bs=4096 seek="$((scratch_start/8))" \
+        count="$((scratch_sectors/8))" oflag=direct conv=notrunc,fsync status=progress
+    sync
+fi
+[[ -f $work/persist.bin ]] || die 'Scratch persistence pattern is absent.'
+dd if="$device" of="$work/persist-readback.bin" bs=4096 skip="$((scratch_start/8))" \
+    count="$((scratch_sectors/8))" iflag=direct status=progress
+same_bytes "$work/persist.bin" "$work/persist-readback.bin"
+sha256sum "$work/persist.bin" "$work/persist-readback.bin"
+echo 'Scratch 16 MiB direct readback/persistence passed.'

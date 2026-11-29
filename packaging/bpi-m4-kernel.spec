@@ -55,6 +55,7 @@ Patch60: mmc-readonly-core.patch
 Patch61: gpio-shared-iso.patch
 Patch70: 50-emmc-clock-handoff.patch
 Patch71: 60-emmc-bounded-write.patch
+Patch72: 61-emmc-write-completion.patch
 %if %{with media}
 Patch90: firmware-display.patch
 %endif

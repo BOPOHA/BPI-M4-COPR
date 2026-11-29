@@ -74,10 +74,14 @@ passed all 21 regressions and the eMMC clock guard. Server
 and present in COPR repository metadata. Hardware verification of the defaults
 without explicit boot options remains pending; the measured expansion used r8.
 
-The local eMMC scratch-write draft for kernel r10 passes 92 executions of
-actual patched driver functions, plus the clock guard. Local Python regressions
-pass 21 of 22 tests; the existing RPM-hook test fails with temporary transaction
-lock `Permission denied`, also outside the sandbox. No r10 native builds or
-physical eMMC write tests have run. Read-only inspection reconfirmed the
-documented eMMC CID/capacity and the working Media r8 SD root. See
-[EMMC-RW.md](EMMC-RW.md) for the draft policy and remaining qualification.
+Both r10 eMMC kernel builds (11406490/11406491) and their matching devel checks
+passed. Regression build 11406489 passed all 22 tests and the clock guard.
+Media r10 booted from SD and passed default-RO write rejection plus repeated
+first/last 16 MiB direct reads. Its first scratch CMD24 transferred 512/512
+bytes but lacked wrapper DMA_DONE; the driver returned EIO and froze the host.
+SD remained RW, and physical reset was requested before further eMMC tests.
+The r11 candidate uses write byte count/FIFO completion followed by CMD13
+programming readiness, adds explicit full-user-area opt-in, and passes 104
+actual-driver harness executions. Local Python checks pass 21/22; the existing
+host RPM-lock failure remains, while its native counterpart passed. See
+[EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.
