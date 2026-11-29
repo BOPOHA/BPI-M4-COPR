@@ -43,4 +43,5 @@ The r8 full-card SD write change passed 129 actual-driver C harness executions:
 MBR CMD24/CMD25, growth beyond the old root, last-sector limits, mismatched
 identity/capacity, disabled write access, and completion/freeze faults. The
 local suite still passes 20/21 tests; the same existing RPM transaction-lock
-permission failure remains. On-board `growpart`/`resize2fs` validation is pending.
+permission failure remains. COPR build 11406240 passed all 21 tests on native
+ARM64, including the RPM transaction-hook test. On-board `growpart`/`resize2fs` validation is pending.
