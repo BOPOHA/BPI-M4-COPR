@@ -11,7 +11,7 @@ DRIVER = Path(__file__).resolve().parents[1] / 'src/linux/mmc'
 def harness(source):
     code = fast_harness(source)
     code = code.replace('static bool write_enable=true, native_write=true;', '''
-static bool write_enable=true, native_write=true, native_read=true;
+static bool write_enable=true, native_write=true, native_read=true, full_card_write=false;
 static char *read_cid="413432534433324730002a677401128b";
 static unsigned long long read_capacity=108;
 #define length len
@@ -33,7 +33,7 @@ static unsigned long long read_capacity=108;
         if (scenario==49) regs[ST2]=1;
         if (scenario==50) regs[TRANS]=0x10;
         if (scenario==51) regs[TRANS]=0;
-    } else if (op==13 && scenario>=42) {
+    } else if (op==13 && (scenario>=42 && scenario<92)) {
         assert(!active_data->bytes_xfered && !(readl(regs+DMA3)&1));
         for (unsigned int j=0;j<active_data->blocks*512;j++) assert(read_caller[j]==0xa5);
         assert(!memcmp(buffer,media,active_data->blocks*512));
@@ -51,7 +51,7 @@ static unsigned long long read_capacity=108;
         if (scenario==59 && polls>1) response(7<<9);
         if (scenario==81 || (scenario==89 && polls>1)) regs[ST2]=2;
         if (scenario==88) regs[ST1]=2;
-    } else if (op==12 && scenario>=42) {
+    } else if (op==12 && (scenario>=42 && scenario<92)) {
         assert(state==5 && regs[CFG2]==0x7c && regs[CFG3]==0 && v==0x88);
         assert(!(readl(regs+DMA3)&1) && !active_data->bytes_xfered);
         for (unsigned int j=0;j<active_data->blocks*512;j++) assert(read_caller[j]==0xa5);
@@ -63,7 +63,7 @@ static unsigned long long read_capacity=108;
     code = code.replace('    struct scatterlist parts[2];', '    struct scatterlist parts[2], pages[16];')
     code = code.replace('    active_data=&data;', '    read_caller=input;\n    active_data=&data;')
     code = code.replace('    switch (scenario) {', '''
-    if (scenario>=42) {
+    if ((scenario>=42 && scenario<92)) {
         data.flags=MMC_DATA_READ; cmd.opcode=18;
         memset(input,0xa5,sizeof(input));
         for (unsigned int j=0;j<sizeof(media);j++) media[j]=(j*31+7)%251;
@@ -116,7 +116,7 @@ static unsigned long long read_capacity=108;
     case 91: read_capacity=0; break;
     default: abort();''')
     code = code.replace('    bool success=', '''
-    if (scenario>=42) {
+    if ((scenario>=42 && scenario<92)) {
         bool ok=scenario==42 || scenario==43 || scenario==44 || scenario==45 ||
             (scenario>=75 && scenario<=80) || scenario==83;
         if (ok) {
@@ -147,6 +147,58 @@ static unsigned long long read_capacity=108;
         return 0;
     }
     bool success=''')
+    code = code.replace('static unsigned long jiffies;', 'static unsigned int media_start=100;\nstatic unsigned long jiffies;')
+    code = code.replace('assert(arg>=100 && arg<108);', 'assert(arg>=media_start && arg<media_start+8);')
+    code = code.replace('media+(arg-100)*512', 'media+(arg-media_start)*512')
+    code = code.replace('    switch (scenario) {', '''
+    if (scenario>=92) {
+        full_card_write=true; card.csd.capacity=read_capacity=228;
+        cmd.arg=media_start=0;
+    }
+    switch (scenario) {''')
+    code = code.replace('    default: abort();', '''
+    case 92: break; /* Native MBR write. */
+    case 93: cmd.arg=108; break; /* First sector beyond the old root. */
+    case 94: cmd.arg=220; break; /* Last complete burst on the card. */
+    case 95: cmd.opcode=24; native_write=false; data.blocks=1; mrq.stop=NULL; break;
+    case 96: native_write=false; break; /* CMD24 fallback at the MBR. */
+    case 97: cmd.arg=228; break;
+    case 98: cmd.arg=221; break;
+    case 99: read_capacity++; break;
+    case 100: read_cid="00000000000000000000000000000000"; break;
+    case 101: scratch_cid="00000000000000000000000000000000"; break;
+    case 102: write_enable=false; break;
+    case 103: native_read=false; break;
+    case 104: read_cid=NULL; break;
+    case 105: read_capacity=0; break;
+    case 106: full_card_write=false; break; /* MBR still blocked by default. */
+    case 107: full_card_write=false; cmd.arg=108; break;
+    case 108: card.raw_cid[0]++; break;
+    case 109: data.blocks=0; break;
+    case 110: data.blocks=129; break;
+    case 111: cmd.arg=0xffffffffU; break;
+    case 112: card.blockaddr=false; break;
+    case 113: mmc.card=NULL; break;
+    case 114: scratch_cid=NULL; break;
+    default: abort();''')
+    code = code.replace('    bool success=', '''
+    if (scenario>=92) {
+        bool ok=scenario<=96;
+        if (ok) {
+            assert(!cmd.error && !data.error && (!mrq.stop || !stop.error));
+            assert(data.bytes_xfered==data.blocks*512 && !host.failed);
+            assert(!memcmp(input,media,data.bytes_xfered));
+            assert(sequence[0]==(scenario==95 || scenario==96 ? 24 : 25));
+            assert(calls==(scenario==95 ? 3 : scenario==96 ? 17 : 5));
+        } else {
+            assert(cmd.error && data.error && !data.bytes_xfered);
+            assert(!calls && !host.failed);
+        }
+        return 0;
+    }
+    bool success=''')
+    code = code.replace('assert(argc==2); scenario=atoi(argv[1]);',
+                        'assert(argc==2 || argc==3); full_card_write=argc==3; scenario=atoi(argv[1]);')
     return code
 
 
@@ -157,6 +209,9 @@ class NativeReadTests(unittest.TestCase):
             p=Path(directory)
             (p/'test.c').write_text(program)
             subprocess.run(['cc','-Wall','-Wextra','-Werror','-I',str(DRIVER),str(p/'test.c'),'-o',str(p/'test')],check=True)
-            for scenario in range(92):
+            for scenario in range(115):
                 with self.subTest(scenario=scenario):
                     subprocess.run([str(p/'test'),str(scenario)],check=True)
+            for scenario in [0, *range(10, 21), 31, 33]:
+                with self.subTest(full_card_write=True, scenario=scenario):
+                    subprocess.run([str(p/'test'),str(scenario),'full-card'],check=True)

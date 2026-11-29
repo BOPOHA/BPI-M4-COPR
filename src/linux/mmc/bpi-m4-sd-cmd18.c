@@ -107,13 +107,16 @@ static bool native_write;
 module_param(native_write, bool, 0444);
 MODULE_PARM_DESC(native_write, "Enable native CMD25 bursts inside the write gate; default CMD24 fallback");
 static bool write_enable;
+static bool full_card_write;
 static unsigned long long scratch_start, scratch_sectors;
 static char *scratch_cid;
 module_param(write_enable, bool, 0444);
+module_param(full_card_write, bool, 0444);
 module_param(scratch_start, ullong, 0444);
 module_param(scratch_sectors, ullong, 0444);
 module_param(scratch_cid, charp, 0444);
-MODULE_PARM_DESC(write_enable, "Allow CMD24/CMD25 only in the CID-bound scratch range; default false");
+MODULE_PARM_DESC(write_enable, "Allow CID-bound CMD24/CMD25 writes; default false");
+MODULE_PARM_DESC(full_card_write, "Allow writes across the CID/capacity-bound card, including its partition table; default false");
 MODULE_PARM_DESC(scratch_start, "First explicitly provisioned scratch sector (512-byte units)");
 MODULE_PARM_DESC(scratch_sectors, "Size of explicitly provisioned scratch range in sectors");
 MODULE_PARM_DESC(scratch_cid, "Exact lowercase 32-digit SDHC CID required for writes");
@@ -124,12 +127,20 @@ static bool sd_write_permitted(struct sd_probe *host, u32 sector, u32 blocks)
 	char cid[33];
 
 	if (!write_enable || !card || !mmc_card_is_blockaddr(card) ||
-	    !scratch_cid || !sd_write_in_range(scratch_start, scratch_sectors, sector, blocks) ||
+	    !scratch_cid || !blocks || blocks > SD_BUFFER_BYTES / 512 ||
 	    sector >= card->csd.capacity || blocks > card->csd.capacity - sector)
 		return false;
 	snprintf(cid, sizeof(cid), "%08x%08x%08x%08x", card->raw_cid[0],
 		 card->raw_cid[1], card->raw_cid[2], card->raw_cid[3]);
-	return !strcmp(cid, scratch_cid);
+	if (strcmp(cid, scratch_cid))
+		return false;
+	/* SPI already supplies the full-card identity for native reads. Reuse it
+	 * only with an explicit boot-time opt-in, so growpart and resize2fs can
+	 * write the MBR and newly allocated space without changing live gates. */
+	if (full_card_write)
+		return native_read && read_cid && !strcmp(cid, read_cid) &&
+			read_capacity == card->csd.capacity;
+	return sd_write_in_range(scratch_start, scratch_sectors, sector, blocks);
 }
 
 static bool sd_read_permitted(struct sd_probe *host, u32 sector, u32 blocks)

@@ -7,7 +7,8 @@ display RPC, not an implemented Linux hardware video decoder.
 
 The common image installs no media firmware by default. `dnf install
 bpi-m4-media` installs only the Media kernel and required boot support;
-`bpi-m4-mode media` selects that boot bundle for a physical power cycle.
+`bpi-m4-mode media` selects that boot bundle for the next boot. A normal Server-to-Media reboot
+was tested before ACPU firmware activation; see [MODES.md](MODES.md).
 The profile-aware SPI candidate performs the early secure handoff and leaves
 firmware loading to Linux. See [MODES.md](MODES.md). The new path still requires
 Media hardware qualification.

@@ -43,7 +43,9 @@ bpi-m4-bootctl list
 sudo bpi-m4-bootctl set-default RELEASE
 ```
 
-Keep a working fallback. Switching modes requires physical power cycling.
+Keep a working fallback. A normal Server-to-Media reboot was tested before
+ACPU firmware activation. Use a physical power cycle after activation, where
+warm reset remains unqualified. See the hardware record in MODES.md.
 Earlier installed SPI bundles without boot-profile remain compatible as Server.
 Automatic failed-boot rollback is not implemented. Kernel transactions do not
 write SPI, repartition SD or reboot the board. See [MODES.md](MODES.md),

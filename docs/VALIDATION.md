@@ -23,7 +23,7 @@ See [validation.json](validation.json) for exact public API states and pins.
 
 Only COPR Git pull is supported. Local upload/Mock builders and unversioned
 kernel builds are retired. The firmware downloader is published; redistribution rights for the vendor blob
-and new Media hardware qualification remain unresolved. The downloader passed six focused tests and fetched the pinned vendor bytes.
+and HDMI/audio hardware qualification remain unresolved. The downloader passed six focused tests and fetched the pinned vendor bytes.
 The updated local suite passed 20/21 tests; the existing kernel RPM-hook test
 failed to create its temporary RPM transaction lock (Permission denied).
 The eMMC clock guard passed. No laptop kernel build or hardware write was performed.
@@ -33,5 +33,14 @@ remain in the frozen fc repository.
 
 The minimal Media RPM requires only bpi-m4-kernel-mode(media). Nine boot-update
 tests passed with player/firmware requirements removed from mode selection.
-Both updated RPMs are present in repository metadata. Media hardware testing
-remains pending; HDMI activation still needs an explicit firmware download.
+Both updated RPMs are present in repository metadata. A kernel-only
+Server-to-Media reboot passed on the board; HDMI activation still needs an
+explicit firmware download.
+See [MODES.md](MODES.md) for the observed RAM, CPU, root, network and handoff
+checks. Reboot after ACPU activation remains unqualified.
+
+The r8 full-card SD write change passed 129 actual-driver C harness executions:
+MBR CMD24/CMD25, growth beyond the old root, last-sector limits, mismatched
+identity/capacity, disabled write access, and completion/freeze faults. The
+local suite still passes 20/21 tests; the same existing RPM transaction-lock
+permission failure remains. On-board `growpart`/`resize2fs` validation is pending.
