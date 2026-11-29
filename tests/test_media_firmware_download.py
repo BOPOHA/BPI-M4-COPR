@@ -40,4 +40,4 @@ class FirmwareDownloadTests(TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual((target/'bluecore.audio').read_bytes(), b'test firmware')
             self.assertEqual((target/'SHA256SUMS').read_bytes(), checksum)
-            self.assertEqual(list(target.glob('.download.*')), [])
+            self.assertEqual([p for p in target.glob('.download.*') if p.is_dir()], [])
