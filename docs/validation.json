@@ -398,15 +398,126 @@
       "state": "succeeded",
       "submitted_on": 1795975129,
       "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795976980,
+      "id": 11406594,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-build-checks",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406594/bpi-m4-build-checks-1-1.7ac4194a2aff.fc45.src.rpm",
+        "version": "1-1.7ac4194a2aff.fc45"
+      },
+      "started_on": 1795976917,
+      "state": "succeeded",
+      "submitted_on": 1795976839,
+      "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795977555,
+      "id": 11406595,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-kernel",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406595/bpi-m4-kernel-7.3.5-11.acc9f7b4fbed.bpi_m4.fc45.src.rpm",
+        "version": "7.3.5-11.acc9f7b4fbed.bpi_m4.fc45"
+      },
+      "started_on": 1795976959,
+      "state": "succeeded",
+      "submitted_on": 1795976843,
+      "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795977543,
+      "id": 11406596,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-kernel-media",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406596/bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.src.rpm",
+        "version": "7.3.5-11.a0e0c0fc5014.bpi_m4.fc45"
+      },
+      "started_on": 1795976937,
+      "state": "succeeded",
+      "submitted_on": 1795976847,
+      "submitter": "vorona"
     }
   ],
   "emmc_rw": {
     "actual_driver_harness_executions": 92,
     "cache_enabled": false,
     "candidate_actual_driver_harness_executions": 104,
+    "candidate_artifacts": [
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-7.3.5-11.acc9f7b4fbed.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel",
+        "release": "11.acc9f7b4fbed.bpi_m4.fc45",
+        "sha256": "b129793433edce0bdf0ee62bc675811de81e967c471f323e04f883e7e1fd8ef0",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-devel-7.3.5-11.acc9f7b4fbed.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-devel",
+        "release": "11.acc9f7b4fbed.bpi_m4.fc45",
+        "sha256": "71c94536923955edcf8e58a296466be50060f7f054ebe0e8b0bb4d1450529220",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-media",
+        "release": "11.a0e0c0fc5014.bpi_m4.fc45",
+        "sha256": "31171795b38732323d20ccddcac965635be5a47d88dcdc71a523b19b93eae360",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-media-devel-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-media-devel",
+        "release": "11.a0e0c0fc5014.bpi_m4.fc45",
+        "sha256": "4c9c474ab06beb4963c16adddc87040770ae0acade4a99e1f14b04af9208d349",
+        "version": "7.3.5"
+      }
+    ],
+    "candidate_boot_bundle_verification": "passed",
+    "candidate_hardware_tested": false,
+    "candidate_implementation_commit": "73a79c8",
+    "candidate_install_removals": 0,
+    "candidate_installed_rpm": "bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64",
+    "candidate_kernel_devel_checks": "passed",
     "candidate_kernel_revision": 11,
-    "candidate_native_builds": "not_submitted",
+    "candidate_media_build": 11406596,
+    "candidate_native_builds": "succeeded",
+    "candidate_native_tests_passed": 22,
+    "candidate_next_boot_policy": "default_readonly",
     "candidate_patch": "patches/linux/61-emmc-write-completion.patch",
+    "candidate_regression_build": 11406594,
+    "candidate_regression_result": "succeeded",
+    "candidate_rpm_verification": "passed",
+    "candidate_selected_release": "7.3.5-bpi_m4_fc_p14_media.r11.a0e0c0fc5014",
+    "candidate_server_build": 11406595,
     "clock_guard": "passed",
     "date": "2026-11-29",
     "default_readonly": true,
@@ -415,7 +526,8 @@
     "hardware_boot_id": "06ced246-8712-4d62-a064-7ceef4f067c6",
     "hardware_default_ro_tested": true,
     "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r10.1a6ca69d200e",
-    "hardware_writes_tested": false,
+    "hardware_writes_passed": false,
+    "hardware_writes_tested": true,
     "implementation_commit": "5d1160c",
     "kernel_revision": 10,
     "local_suite": {
@@ -463,7 +575,7 @@
     "regression_build": 11406489,
     "sector_zero_writable": false,
     "server_build": 11406490,
-    "state": "r10_first_write_failed_r11_candidate"
+    "state": "r11_built_installed_physical_reset_pending"
   },
   "firmware_downloader": {
     "build_id": 11405703,

@@ -1,10 +1,12 @@
 # TODO: writable eMMC and an internal-eMMC OS root
 
-Status: hardware qualification in progress, 2026-11-29. Both r10 native builds
-and all 22 native regressions passed. Media r10 booted from SD and passed RO
-tests, but its first scratch write froze on a missing DMA_DONE signal. The r11
-candidate corrects write completion and passes 104 local harness scenarios.
-RW qualification and an eMMC OS boot remain pending.
+Status: hardware qualification in progress, 2026-11-29. Both r11 native kernel
+builds and all 22 native regressions passed. Media r11 is installed on SD and
+selected for the next boot with default-RO eMMC policy; its RPM files and boot
+bundle verified. R10 passed RO tests but its first scratch write froze on
+missing DMA_DONE. R11 corrects write completion and passes 104 harness scenarios.
+A physical reset is still required before r11 hardware tests. RW qualification
+and an eMMC OS boot remain pending.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -51,8 +53,20 @@ timeouts, stale callbacks and frozen-host reuse. Local validation passes the
 clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
 temporary transaction-lock `Permission denied`, including outside the sandbox.
 R10 native builds 11406490/11406491 and regression build 11406489 passed; the
-native RPM-hook regression also passed. The installed Media version is
-`7.3.5-10.1a6ca69d200e.bpi_m4.fc45`. R11 native builds are pending.
+native RPM-hook regression also passed. The running Media version is
+`7.3.5-10.1a6ca69d200e.bpi_m4.fc45`; r11 is installed and selected.
+
+R11 source `73a79c8` is published. Regression build 11406594 passed all 22
+tests and the clock guard. Native Server/Media builds 11406595/11406596
+passed module ABI, DTB/profile and matching devel package external module
+checks. Their kernel/devel pairs are published in COPR metadata: Server
+`7.3.5-11.acc9f7b4fbed.bpi_m4.fc45`, Media
+`7.3.5-11.a0e0c0fc5014.bpi_m4.fc45`. Media r11 installed from COPR without
+removing any fallback. RPM verification and boot-bundle checks passed; packaged
+config confirms modular eMMC, 4 KiB pages and mounted block writes enabled.
+The r8 recovery bundle remains present. The board still runs the frozen r10 boot
+`dde5607b-e5ee-4a80-a48c-3b485871addc`, with SD root RW. No r11 hardware I/O has
+been attempted while physical-reset confirmation remains pending.
 
 R10 RO tests rejected a write and compared two direct reads of both the first
 and last 16 MiB. Hashes matched the r8 baseline. After scratch opt-in and reboot,
@@ -61,6 +75,46 @@ bytes, but wrapper ISR was `0000000c` without DMA_DONE. The driver returned EIO,
 froze the host and retained DMA storage; later block-layer recovery attempts
 also failed closed. SD remained mounted RW. A physical power cycle was requested
 before any further eMMC tests; this transfer has not been claimed successful.
+
+## Development-board qualification commands
+
+The helper `scripts/bpi-m4-emmc-test` is installed on the SD root as
+`/usr/local/sbin/bpi-m4-emmc-test`. It resolves this board's eMMC by type,
+controller, CID and capacity, and verifies the recovery SD identity before I/O.
+It stops on the first failed write or checksum mismatch. Evidence files remain
+on SD under `/var/tmp/bpi-m4-emmc-rw`.
+
+The selected 16 MiB scratch interval is sectors 32768 through 65535. Its
+immutable module policy in `/etc/modprobe.d/bpi-m4-emmc-rw-test.conf` is:
+
+```text
+options emmc_rtd129x activate=1 write_enable=1 scratch_cid=150100384754463452067cbd8cc79813 user_sectors=15269888 scratch_start=32768 scratch_sectors=32768
+```
+
+First boot r11 with the test policy disabled and run `sudo -n bpi-m4-emmc-test ro`.
+After RO checks pass, restore
+`/var/tmp/bpi-m4-emmc-rw/scratch-policy-r11.conf` to the modprobe policy and
+reboot. Execute on the board through the authorized noninteractive sudo exception:
+
+```sh
+sudo -n bpi-m4-emmc-test scratch-write
+# Reboot through the firmware handoff, then verify the same 16 MiB again.
+sudo -n bpi-m4-emmc-test scratch-verify
+```
+
+Only after scratch qualification passes, replace the policy with:
+
+```text
+options emmc_rtd129x activate=1 write_enable=1 scratch_cid=150100384754463452067cbd8cc79813 user_sectors=15269888 full_user_write=1
+```
+
+Reboot to apply it, then run `sudo -n bpi-m4-emmc-test fs-create`. This destroys
+the disposable eMMC user area, creates a DOS partition with PARTUUID
+`ee4c2026-01`, formats ext4 without discard, and verifies 32 MiB of random data
+across two RW mounts. After reboot or a confirmed power cycle, use
+`sudo -n bpi-m4-emmc-test fs-verify` to check persistence and repeated RW mounts.
+These filesystem commands have not yet been run. Never repeat I/O after a
+frozen-host error until the required physical reset is confirmed.
 
 ## Decisions and authorization
 
@@ -117,8 +171,10 @@ current build and hardware states.
 Read-only SSH inspection on 2026-11-29 reconfirmed Media
 `7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7`, SD root ext4 RW, and unmounted
 MMC-type eMMC with the CID and capacity above, RO=1. `/proc/swaps` and
-`/proc/config.gz` were unavailable on this boot; packaged configuration and
-privileged kernel diagnostics still need collecting before write tests.
+`/proc/config.gz` were unavailable on that boot. Installed r10 configuration
+subsequently confirmed modular eMMC, 4 KiB pages, mounted block writes enabled,
+swap disabled and no `/dev/mem`. Privileged r10 kernel diagnostics were collected
+through the explicitly authorized board-only `sudo -n` exception.
 
 ## Files and actual blockers
 

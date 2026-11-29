@@ -82,6 +82,13 @@ bytes but lacked wrapper DMA_DONE; the driver returned EIO and froze the host.
 SD remained RW, and physical reset was requested before further eMMC tests.
 The r11 candidate uses write byte count/FIFO completion followed by CMD13
 programming readiness, adds explicit full-user-area opt-in, and passes 104
-actual-driver harness executions. Local Python checks pass 21/22; the existing
-host RPM-lock failure remains, while its native counterpart passed. See
+actual-driver harness executions. R11 regression build 11406594 passed all
+22 native tests and the clock guard; Server/Media builds 11406595/11406596
+passed kernel/module, DTB/profile and matching devel package checks. Both
+ARM64 kernel/devel pairs are published in COPR metadata. Media r11 is installed
+on SD, its RPM and boot bundle verify, and it is selected for the next boot
+with default-RO eMMC. R8 recovery remains installed. Physical-reset confirmation
+is pending; no r11 hardware I/O has run. Local Python checks
+pass 21/22; the existing host RPM-lock failure remains, while its native
+counterpart passed. See
 [EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.
