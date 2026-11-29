@@ -1092,12 +1092,65 @@
       "writesize": 1
     },
     "hardware": {
-      "complete_capture_sha256": null,
-      "enumeration": "pending user manual install/reboot",
+      "capture_boot_id": "40369e03-1439-4269-9e08-522564123b6c",
+      "capture_bytes_each": 16777216,
+      "capture_seconds": [
+        22.1623,
+        22.0502
+      ],
+      "complete_capture_sha256": "f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651",
+      "cpus": "0-3",
+      "emmc": {
+        "automatic_rw_mount_after_reboot": "passed /dev/mmcblk1p1 /mnt/emmc ext4 rw,relatime",
+        "cid": "150100384754463452067cbd8cc79813",
+        "existing_persistence_file": "/mnt/emmc/persist.bin",
+        "existing_persistence_file_bytes": 33554432,
+        "existing_persistence_sha256": "40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702",
+        "first_boot_mount": "5-second fstab UUID device timeout caused fsck/mount dependency failures; card enumerated successfully with no eMMC I/O error in the selected boot-log extract",
+        "fstab_backup": "/var/tmp/bpi-m4-r14-fstab.i1XjMTXR",
+        "full_user_write": "Y",
+        "manual_fix": "Only eMMC x-systemd.device-timeout=5s changed to 30s; daemon-reload and existing mount started manually by user",
+        "nor_enumeration_after_reboot": "passed same complete-chip mapping and geometry",
+        "r13_persistence_hash_match": "passed via unprivileged read after automatic r14 mount",
+        "reboot_boot_id": "896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb",
+        "ro": 0,
+        "user_sectors": 15269888,
+        "write_enable": "Y"
+      },
+      "enumeration": "passed",
+      "ethernet": "end0 up; DHCP route and SSH passed",
+      "full_chip_images_committed": false,
+      "kernel": "7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892",
+      "media_profile": "media; Media reserved memory enabled; HDMI/audio playback not retested",
+      "metadata_report": "docs/hardware/spi-nor-r14-read-only-2026-11-30.txt",
       "permissions_modified": false,
-      "proc_mtd_and_sysfs_mapping": null,
+      "private_capture_directory": "/var/tmp/bpi-m4-nor-user-r14",
+      "proc_mtd": "mtd0: 01000000 00001000 \"bpi-m4-boot-nor\"",
+      "proc_mtd_and_sysfs_mapping": {
+        "capacity_bytes": 16777216,
+        "character_device": "/dev/mtd0",
+        "controller_jedec_id_attribute": "/sys/bus/platform/devices/9801a800.flash-controller/jedec_id",
+        "dev": "90:0",
+        "driver": "rtd1395-sfc",
+        "erase_bytes": 4096,
+        "flags": "0xc00",
+        "group": "root",
+        "installer_target_rule": "discover complete NOR character device each time; never assume mtd0; no mtdblock or mmc targets",
+        "jedec_id": "ef4018",
+        "mode": "0600",
+        "name": "bpi-m4-boot-nor",
+        "readonly_character_device": "/dev/mtd0ro",
+        "readonly_dev": "90:1",
+        "sysfs": "/sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0",
+        "type": "nor",
+        "user": "root",
+        "writesize": 1
+      },
+      "recorded_date_local": "2026-11-30 Europe/Podgorica",
+      "sd_root": "/dev/mmcblk0p1 ext4 rw,noatime",
       "spi_erase_or_program_performed": false,
-      "two_matching_complete_captures": "pending user manual read-only capture"
+      "two_matching_complete_captures": "passed",
+      "user_reboot_requested_utc": "2026-11-29T23:08:40Z"
     },
     "implementation_commit": "6a13cd4",
     "local_checks": {
@@ -1116,7 +1169,7 @@
       "installer": "/var/tmp/bpi-m4-nor-install-r14",
       "installer_sha256": "65d030a832af5612dd8d0471c5e712750455954fefb28e1ef15985b57cb87871",
       "staged_script_sha256_verification": "passed over unprivileged SSH",
-      "user_completion": "pending"
+      "user_completion": "Media r14 kernel/devel installed, RPM and boot-bundle verification passed, selected and rebooted manually; two complete read-only captures passed"
     },
     "media_build": 11407234,
     "native_builds": [
@@ -1241,16 +1294,15 @@
     "reference_bsp_revision": "25f5b88ec4ba34029f964693dc34028b26e6c67c",
     "regression_build": 11407232,
     "remaining_qualification": [
-      "Actual whole-chip enumeration and two complete identical captures",
-      "Boot, SD/eMMC, networking and Media preservation on candidate",
       "User-selected recoverable erase/program and protected-range tests",
       "Installer failure recovery and complete rollback verification",
-      "UART-observed bootloader cold boot"
+      "UART-observed bootloader cold boot",
+      "HDMI/audio playback not retested by NOR qualification"
     ],
     "server_build": 11407233,
-    "spi_installer_coordination": "../BPI-M4-SPI/docs/SPI-INSTALL.md documents expected interface and pending hardware qualification",
-    "spi_installer_documentation_commit": "aa31758",
-    "state": "native_builds_passed_hardware_manual_pending"
+    "spi_installer_coordination": "../BPI-M4-SPI/docs/SPI-INSTALL.md records measured whole-chip character mapping, erase geometry and read-only qualification; native mtd-utils userspace",
+    "spi_installer_documentation_commit": "f5af217",
+    "state": "native_builds_and_read_only_hardware_qualification_passed"
   },
   "workflow": "COPR Git SCM / main / make_srpm / fedora-45-aarch64"
 }

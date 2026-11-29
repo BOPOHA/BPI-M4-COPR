@@ -1,11 +1,11 @@
 # Original BPI-M4 boot NOR / MTD
 
 The RTD1395 SFC implementation targets Linux 7.3.5 and both normal Server and
-Media COPR kernel RPMs, starting with r14. Native builds passed; hardware
-qualification is pending. The pre-deployment Media r13 board had no
-`/proc/mtd` or `/dev/mtd*`; SD root, RW eMMC mount and networking passed. No SPI erase or write was performed for
-this implementation. Enumeration and matching reads alone cannot establish
-safe bootloader installation or rollback.
+Media COPR kernel RPMs, starting with r14. Native builds and read-only NOR
+hardware qualification passed. The board exposes a complete 16 MiB Winbond
+NOR character device with 4 KiB erase geometry, and two full captures match.
+No SPI erase or write was performed. Erase/program, safe bootloader installation
+and rollback remain unqualified. The pre-deployment r13 board had no MTD.
 
 ## Pinned BSP audit
 
@@ -47,8 +47,8 @@ parse SFDP, and rejects any scanned capacity other than 16,777,216 bytes,
 three-byte addressing or minimum erase size other than 4,096 bytes. SFDP may
 identify a more specific variant; the ID alone does not distinguish every
 W25Q128 revision. It publishes one complete NOR master named
-`bpi-m4-boot-nor`, without automatic partition parsing. Expected geometry is
-16 MiB, 4 KiB minimum erase, writesize 1; actual hardware output must confirm it.
+`bpi-m4-boot-nor`, without automatic partition parsing. Hardware confirmed
+16 MiB, 4 KiB minimum erase and writesize 1; see the measured evidence below.
 
 Find the character node by `/proc/mtd` and `/sys/class/mtd`, then verify its
 controller, size, type and device numbers. **Never assume `/dev/mtd0`.**
@@ -112,10 +112,11 @@ CPU availability and SD/eMMC mounts. The captures stay private (directory
 metadata/hashes only and can be retrieved over unprivileged SSH. Keep both
 complete captures privately; never commit or publish them.
 
-Coordinate the measured `/dev/mtdN`, full size and minimum erase geometry with
-[the SPI installer guide](../../BPI-M4-SPI/docs/SPI-INSTALL.md). Its static
-`spi-mtd capture` helper already accepts whole NOR character devices and
-4–64 KiB erase geometry; it does not provide this controller driver.
+The measured mapping and geometry are coordinated with
+[the SPI installer guide](../../BPI-M4-SPI/docs/SPI-INSTALL.md). The current
+installer uses native distribution `mtd-utils` (`mtd_debug`, `flashcp -p`) and
+accepts whole NOR character devices with 4–64 KiB erase geometry. Those
+userspace tools do not provide this controller driver.
 
 ## Validation and outstanding work
 
@@ -139,11 +140,64 @@ translation and matching devel external-module compilation. The SFC compiled
 without compiler diagnostics in both profiles. Both exact kernel/devel pairs
 are published in repository metadata. No local kernel build was performed.
 
-Board enumeration, two complete captures and preservation of
-boot/SD/eMMC/network/Media behavior on r14 remain pending the user's manual
-install/reboot and read-only capture. The helper and guarded installer are
-staged in `/var/tmp` on the development board; no privileged agent command or
-SPI erase/program was executed.
+The user installed and verified Media r14 and its matching devel RPM, selected
+the versioned bundle and rebooted manually. Read-only enumeration and two full
+captures passed on boot `40369e03-1439-4269-9e08-522564123b6c`. No privileged
+agent command or SPI erase/program was executed.
+
+## Read-only hardware evidence
+
+Measured kernel: `7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892`.
+The [metadata-only report](hardware/spi-nor-r14-read-only-2026-11-30.txt) records:
+
+```text
+dev:    size   erasesize  name
+mtd0: 01000000 00001000 "bpi-m4-boot-nor"
+```
+
+| Field | Measured value |
+| --- | --- |
+| Character device on this boot | `/dev/mtd0`, major/minor `90:0` |
+| Read-only companion | `/dev/mtd0ro`, major/minor `90:1` |
+| Driver/controller | `rtd1395-sfc`, `9801a800.flash-controller` |
+| JEDEC / family | `ef4018`, Winbond W25Q128 |
+| Type / size | NOR / 16,777,216 bytes |
+| Erase / writesize | 4,096 / 1 byte |
+| Flags / permissions | `0xc00` / `0600`, root:root |
+
+Sysfs mapping:
+`/sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0`.
+The captured JEDEC attribute is on the controller, at
+`/sys/bus/platform/devices/9801a800.flash-controller/jedec_id`.
+This observed mtd number must still be discovered on each installation;
+`/dev/mtdblock*` and `/dev/mmcblk*` are never SPI installer targets.
+
+The user ran the capture helper manually. Each image contains exactly
+16,777,216 bytes; both SHA256 hashes are:
+
+```text
+f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651
+```
+
+The reads took 22.1623 and 22.0502 seconds, approximately 757–761 kB/s.
+Complete captures remain private under `/var/tmp/bpi-m4-nor-user-r14`, with
+0700 directory and 0600 files. The retrieved report contains metadata/hashes
+only. Probe logs independently confirm the JEDEC ID, size and erase geometry.
+SD root remained `/dev/mmcblk0p1` ext4 RW, CPUs `0-3`, and Ethernet/SSH worked.
+Media DT profile and reserved regions are present; HDMI/audio playback was
+not retested by this NOR qualification.
+
+The first r14 boot missed `/mnt/emmc` because its existing five-second UUID
+device wait expired, causing fsck/mount dependency failures. The eMMC itself
+enumerated with the expected CID/capacity, RO=0 and the existing write policy;
+the selected boot-log extract had no eMMC I/O error. The user changed only
+that fstab device wait to 30 seconds, successfully mounted eMMC RW and rebooted.
+Boot `896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb` automatically mounted
+`/dev/mmcblk1p1` ext4 RW at `/mnt/emmc`; NOR enumeration, SD root, CPUs and
+Ethernet/SSH also passed again. This is a board fstab timing fix; no kernel
+source or RPM change was needed. The existing 32 MiB `/mnt/emmc/persist.bin`
+also matched the r13 persistence hash on an unprivileged read:
+`40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
 
 Later hardware qualification requires a user-selected recoverable erase span,
 protected-range/error tests, erase blank checks, page/boundary writes and full

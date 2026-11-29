@@ -180,7 +180,7 @@ DMA fault, frozen-host, workqueue deprecation or eMMC I/O error was logged.
 Read-only EXT_CSD inspection after writes confirmed CACHE_CTRL=0 and user
 partition/512-byte sectors.
 
-The board's `/etc/fstab` now contains:
+R13 qualification used this `/etc/fstab` entry:
 
 ```fstab
 UUID=422967ac-c273-4a96-88f3-317e4291cc3d /mnt/emmc ext4 defaults,nodiscard,nofail,x-systemd.device-timeout=5s 0 2
@@ -204,17 +204,40 @@ EXT_CSD still reports CACHE_CTRL=0, PARTITION_CONFIG=0 and 512-byte sectors.
 A fresh 64 KiB direct write/readback as `fedora` also passed after the cold
 restart. The board remains online with `/mnt/emmc` mounted RW and SD root RW.
 
+## R14 boot NOR coexistence
+
+The user installed Media r14
+`7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892` to qualify the new boot NOR
+controller. Boot `40369e03-1439-4269-9e08-522564123b6c` enumerated eMMC
+successfully with the same CID/capacity and full-area RW policy, but the
+existing five-second UUID device wait expired before its mount dependencies
+were ready. The selected boot-log extract had no eMMC I/O error.
+
+The user changed only `x-systemd.device-timeout=5s` to
+`x-systemd.device-timeout=30s` in that eMMC fstab entry, reloaded systemd,
+mounted eMMC RW and rebooted. The original fstab is saved privately at
+`/var/tmp/bpi-m4-r14-fstab.i1XjMTXR`. Boot
+`896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb` automatically mounted
+`/dev/mmcblk1p1` ext4 RW at `/mnt/emmc`; SD root RW, CPUs 0-3,
+Ethernet/SSH and whole-chip NOR enumeration also passed. The existing 32 MiB
+`/mnt/emmc/persist.bin` matched the r13 hash on an unprivileged read:
+`40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
+This was a board fstab timing correction; no eMMC driver or kernel RPM change
+was required. See [SPI-NOR.md](SPI-NOR.md) for the two matching complete NOR
+captures and the separate, still unqualified SPI erase/write/rollback tests.
+
 For future helper verification, stop `mnt-emmc.mount` first, run
 `bpi-m4-emmc-test fs-verify`, then start the mount again. The helper intentionally
 refuses an already mounted eMMC. Evidence and random source data live on SD in
 `/var/tmp/bpi-m4-emmc-rw`.
 
-To recover to the retained r8 bundle, using the authorized board-only exception:
+To recover to the retained r8 bundle, the user runs these commands manually
+from the board administrator terminal:
 
 ```sh
-sudo -n cp /var/tmp/bpi-m4-emmc-rw/r11-ro-policy.conf /etc/modprobe.d/bpi-m4-emmc-rw-test.conf
-sudo -n bpi-m4-bootctl set-default 7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7
-sudo -n systemctl reboot
+cp /var/tmp/bpi-m4-emmc-rw/r11-ro-policy.conf /etc/modprobe.d/bpi-m4-emmc-rw-test.conf
+bpi-m4-bootctl set-default 7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7
+systemctl reboot
 ```
 
 The eMMC mount is optional (`nofail`); the SD root identity and SPI contents

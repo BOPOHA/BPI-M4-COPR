@@ -131,7 +131,18 @@ Both exact r14 kernel/devel pairs are published in COPR.
 Local checks pass 23/24 tests and the clock guard; the existing RPM-hook test
 fails its temporary RPM transaction lock even outside filesystem restrictions,
 while its native counterpart passes. No local kernel build was performed.
-Hardware installation/reboot and two complete read-only NOR captures await the
-user's manual steps. No SPI erase/program or privileged agent operation was
-performed. See [SPI-NOR.md](SPI-NOR.md) for the pinned BSP audit, expected
-mapping/geometry, exact manual commands and remaining flashing/rollback tests.
+The user installed/verified Media r14 and rebooted. Boot
+`40369e03-1439-4269-9e08-522564123b6c` exposed `/dev/mtd0`, whole-chip
+`bpi-m4-boot-nor`, JEDEC `ef4018`, 16,777,216 bytes, 4,096-byte erase and
+writesize 1. Two complete captures matched SHA256
+`f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651`.
+Normal 0600 root:root permissions were preserved. Complete images remain private.
+
+The first boot's eMMC mount missed its existing five-second UUID device wait.
+The user raised only that fstab timeout to 30 seconds, mounted eMMC RW and
+rebooted. Boot `896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb` automatically mounted
+eMMC RW and retained NOR enumeration, SD root RW, CPUs 0-3 and Ethernet/SSH.
+Media profile/reserved regions are present; HDMI/audio playback was not retested.
+No SPI erase/program or privileged agent operation was performed. Erase/write,
+rollback and bootloader cold boot remain unqualified. See [SPI-NOR.md](SPI-NOR.md)
+for the pinned BSP audit, actual mapping/geometry and remaining tests.
