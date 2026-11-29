@@ -42,14 +42,6 @@ profile_of() {
     printf '%s\n' "$profile"
 }
 check_media() {
-    local firmware=$root/usr/lib/firmware/realtek/rtd1395 helper
-    for helper in bpi-m4-hdmi-start bpi-m4-play mpv; do
-        [[ -x $root/usr/bin/$helper ]] || die 'Media packages missing: run dnf install bpi-m4-media.'
-    done
-    [[ -s $firmware/bluecore.audio && ! -L $firmware/bluecore.audio && -s $firmware/SHA256SUMS && ! -L $firmware/SHA256SUMS ]] ||
-        die 'Media firmware missing: run dnf install bpi-m4-media.'
-    grep -Eq '^[[:xdigit:]]{64}  bluecore.audio$' "$firmware/SHA256SUMS" || die 'Media firmware checksum missing.'
-    (cd "$firmware"; sha256sum --check --strict SHA256SUMS >/dev/null) || die 'Media firmware checksum failed.'
     if [[ -z $root ]]; then
         [[ -r /proc/device-tree/chosen/bananapi,spi-media-handoff &&
            $(tr -d '\0' </proc/device-tree/chosen/bananapi,spi-media-handoff) == v1 ]] ||

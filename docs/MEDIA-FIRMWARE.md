@@ -6,7 +6,7 @@ DRM driver. Server includes no copy and does not launch it. This blob supplies
 display RPC, not an implemented Linux hardware video decoder.
 
 The common image installs no media firmware by default. `dnf install
-bpi-m4-media` adds its kernel and firmware/support/player packages;
+bpi-m4-media` installs only the Media kernel and required boot support;
 `bpi-m4-mode media` selects that boot bundle for a physical power cycle.
 The profile-aware SPI candidate performs the early secure handoff and leaves
 firmware loading to Linux. See [MODES.md](MODES.md). The new path still requires
@@ -29,7 +29,8 @@ of the vendor download does not establish redistribution rights.
 Install the Media packages and explicitly download the firmware on the board:
 
 ```sh
-sudo dnf install bpi-m4-media
+sudo dnf upgrade bpi-m4-sd-boot
+sudo dnf install bpi-m4-media bpi-m4-media-firmware bpi-m4-media-support drm-utils
 sudo bpi-m4-fetch-media-firmware
 sudo bpi-m4-bootctl set-mode media
 ```

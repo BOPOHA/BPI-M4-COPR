@@ -2,7 +2,7 @@ Name: bpi-m4-board-support
 Version: 2
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 2.%{bpi_recipe}.bpi_m4.fc45
+Release: 3.%{bpi_recipe}.bpi_m4.fc45
 Summary: Configuration and documentation for the original Banana Pi M4
 License: GPL-2.0-or-later
 Source0: bpi-m4-board-support.tar.gz
@@ -24,27 +24,14 @@ Requires: kmod
 Headless HDMI test commands and documentation. Firmware startup remains explicit.
 
 %package -n bpi-m4-media
-Summary: Optional Media mode for the common BPI-M4 Fedora image
+Summary: Minimal Media kernel bundle for BPI-M4
 Requires: bpi-m4-kernel-mode(media)
-Requires: bpi-m4-sd-boot >= 2
-Requires: bpi-m4-media-support = %{version}-%{release}
-Requires: bpi-m4-media-firmware
-Requires: bpi-m4-native-codecs
-Requires: mpv
-Requires: openh264
-Requires: gstreamer1
-Requires: gstreamer1-plugins-base
-Requires: gstreamer1-plugins-bad-free
-Requires: v4l-utils
-Requires: libgpiod-utils
-Requires: dosfstools
-Requires: file
-Requires: drm-utils
 
 %description -n bpi-m4-media
-Installs a versioned Media kernel, firmware, player and diagnostic packages.
-Server stays selected until bpi-m4-mode media is run. A physical power cycle
-is required after selecting a mode. Both modes share the same Fedora root.
+Installs the versioned Media kernel and its required boot support only.
+Firmware download, HDMI diagnostics and playback packages are optional and
+installed separately. Server stays selected until bpi-m4-mode media is run.
+A physical power cycle is required. Both modes share the same Fedora root.
 
 %prep
 %setup -q -n bpi-m4-board-support

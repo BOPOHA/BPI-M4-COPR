@@ -50,17 +50,6 @@ class KernelUpdates(unittest.TestCase):
         (self.root/'usr/lib/modules'/release).mkdir(parents=True)
         return directory
 
-    def media_packages(self):
-        directory = self.root/'usr/lib/firmware/realtek/rtd1395'
-        directory.mkdir(parents=True)
-        (directory/'bluecore.audio').write_bytes(b'private firmware integrity fixture')
-        checksums(directory, ['bluecore.audio'])
-        for helper in ('bpi-m4-hdmi-start', 'bpi-m4-play', 'mpv'):
-            path = self.root/'usr/bin'/helper
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text('#!/bin/bash\nexit 0\n')
-            path.chmod(0o755)
-
     def test_profiles_preserve_selection_across_updates_and_removal(self):
         media = '7.3.5-bpi_m4_fc_p14_media.r3.cccccccccccc'
         newer_media = '7.3.5-bpi_m4_fc_p14_media.r4.dddddddddddd'
@@ -70,10 +59,7 @@ class KernelUpdates(unittest.TestCase):
         self.command('add', media)
         self.assertIn('DEFAULT '+self.first+'\n', self.menu)
         self.assertIn('bpi_m4_mode=media', self.menu)
-        previous = self.menu
-        self.command('set-mode', 'media', success=False)
-        self.assertEqual(self.menu, previous)
-        self.media_packages()
+        # Kernel selection must not depend on firmware or player packages.
         self.command('set-mode', 'media')
         self.kernel(self.second, 'server')
         self.command('add', self.second)
@@ -93,7 +79,7 @@ class KernelUpdates(unittest.TestCase):
         self.command('remove', media)
         self.assertIn('DEFAULT '+self.second+'\n', self.menu)
 
-    def test_profile_and_firmware_corruption_preserve_boot_selection(self):
+    def test_profile_corruption_preserves_boot_selection(self):
         media = '7.3.5-bpi_m4_fc_p14_media.r3.cccccccccccc'
         self.kernel(self.first)
         self.command('add', self.first)
@@ -105,13 +91,10 @@ class KernelUpdates(unittest.TestCase):
         (source/'boot-profile').write_text('media\n')
         self.command('add', media)
         previous = self.menu
-        self.media_packages()
-        firmware = self.root/'usr/lib/firmware/realtek/rtd1395/bluecore.audio'
-        firmware.write_bytes(b'corrupted after packaging')
-        self.command('set-mode', 'media', success=False)
-        self.assertEqual(self.menu, previous)
         bundle = self.root/'boot/bpi-m4'/media
         (bundle/'boot-profile').write_text('server\n')
+        self.command('set-mode', 'media', success=False)
+        self.assertEqual(self.menu, previous)
         self.command('verify', success=False)
 
     def command(self, *arguments, success=True):

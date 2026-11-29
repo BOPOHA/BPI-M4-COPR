@@ -7,6 +7,13 @@ Colour conversion, scaling and opaque scanout copies still consume CPU time.
 
 ## Use
 
+Playback is optional and not pulled in by bpi-m4-media. Install it separately:
+
+```sh
+sudo dnf --setopt=install_weak_deps=False install bpi-m4-native-codecs mpv
+```
+
+
 ```sh
 sudo bpi-m4-hdmi-start
 sudo openvt -c 7 -s -w -- bpi-m4-play /path/to/video.mp4
