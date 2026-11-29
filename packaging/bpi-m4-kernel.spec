@@ -54,6 +54,7 @@ Patch51: 0039-phy-realtek-usb2-fix-the-PHY-register-of-the-second-.patch
 Patch60: mmc-readonly-core.patch
 Patch61: gpio-shared-iso.patch
 Patch70: 50-emmc-clock-handoff.patch
+Patch71: 60-emmc-bounded-write.patch
 %if %{with media}
 Patch90: firmware-display.patch
 %endif

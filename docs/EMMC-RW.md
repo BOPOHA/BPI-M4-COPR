@@ -1,10 +1,46 @@
 # TODO: writable eMMC and an internal-eMMC OS root
 
-Status: implementation plan, 2026-11-29. Linux enumerates and reads the original
-Banana Pi M4's internal eMMC; writes and an eMMC OS boot are not implemented.
+Status: scratch-write implementation in progress, 2026-11-29. The installed
+kernel still reads eMMC only. A local driver draft passes 92 controller-harness
+scenarios; native builds, hardware writes and an eMMC OS boot remain pending.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
+
+## Current implementation
+
+`patches/linux/60-emmc-bounded-write.patch` is registered as Patch71 for both
+kernel profiles, with update release 10. It leaves the authenticated import
+unchanged and adds CMD24/CMD25 transfers of up to one 4 KiB page. Writes copy
+the scatterlist into the coherent bounce buffer before DMA publication;
+completion waits for DTO, auto-stop when required, DMA_DONE, the exact byte
+count and error-free CMD13 READY_FOR_DATA/TRAN. Failed controller transfers
+freeze subsequent I/O and retain DMA storage until physical reset.
+
+The immutable module parameters are `write_enable`, `scratch_cid`,
+`user_sectors`, `scratch_start` and `scratch_sectors`. All default to disabled
+or unset. Write qualification requires an exact lower-case 32-digit CID, the
+measured EXT_CSD capacity, a nonzero scratch interval within the user area,
+512-byte sector addressing, the user partition and disabled volatile cache.
+The card remains RO until EXT_CSD confirms those conditions. Every write
+rechecks identity, capacity and range. Sector zero is deliberately excluded
+from this scratch-only stage; MBR/full-user-area qualification is later work.
+Reinitialization clears write qualification; resume support is not qualified.
+
+A new `MMC_QUIRK_NO_MMC_CACHE` keeps the MMC core from enabling this host's
+volatile cache. Cache enable/flush switches, partition switches, reliable-write
+CMD23 flags, erase and permanent changes remain rejected. Bounded power-on,
+short and long power-off notifications are accepted, with busy polling left
+to the MMC core. Their physical shutdown behavior still needs qualification.
+
+`tests/test_emmc_rw.py` compiles the actual patched functions with
+`tests/emmc-rw-harness.c`. Its 92 scenarios cover both transfer directions,
+single/multiple blocks, CMD23/STOP, SG validation, identity and capacity
+mismatches, scratch boundaries, R1/CRC/DMA failures, programming state and
+timeouts, stale callbacks and frozen-host reuse. Local validation passes the
+clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
+temporary transaction-lock `Permission denied`, including outside the sandbox.
+No native r10 builds have been submitted and no eMMC writes have been performed.
 
 ## Decisions and authorization
 
@@ -18,6 +54,10 @@ rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SP
 - Follow AGENTS.md: agents never execute sudo or start authentication prompts.
   Provide exact privileged commands to the operator, wait for completion, then
   inspect results. Hardware-write authorization does not override this rule.
+- Development-board exception confirmed on 2026-11-29: the owner explicitly
+  authorized agents to run noninteractive `sudo -n` through SSH on this board
+  for RPM installation, reboot and eMMC RO/RW qualification. No password prompts
+  or privileged workstation commands are authorized by this exception.
 - Build kernels on native ARM64 COPR through Git pull; do not build a kernel
   on the laptop, upload a local SRPM, or compile on the board. Preserve working
   versioned kernel bundles for fallback. Changes remain independent of IMAGE.
@@ -50,8 +90,15 @@ SD expansion passed on 2026-11-29 with Media r8 and explicit test options.
 Kernel r9 source (`34335f3`) makes `full_card_write=true` and
 `CONFIG_BLK_DEV_WRITE_MOUNTED=y` defaults. Native Server/Media builds
 11406373/11406375 and regression build 11406382 passed and are published;
-hardware verification without explicit test arguments is still pending. These SD changes do not enable eMMC
-writes. Use [VALIDATION.md](VALIDATION.md) for current build and hardware states.
+hardware verification without explicit test arguments is still pending. These
+SD changes do not enable eMMC writes. Use [VALIDATION.md](VALIDATION.md) for
+current build and hardware states.
+
+Read-only SSH inspection on 2026-11-29 reconfirmed Media
+`7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7`, SD root ext4 RW, and unmounted
+MMC-type eMMC with the CID and capacity above, RO=1. `/proc/swaps` and
+`/proc/config.gz` were unavailable on this boot; packaged configuration and
+privileged kernel diagnostics still need collecting before write tests.
 
 ## Files and actual blockers
 
@@ -59,18 +106,19 @@ writes. Use [VALIDATION.md](VALIDATION.md) for current build and hardware states
 | --- | --- |
 | `src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c` | Pristine imported driver; use a new patch rather than altering its hash receipt |
 | `patches/linux/50-emmc-clock-handoff.patch` | Keep inherited 80/100/200 MHz validation and unchanged PLL/pad phases |
-| `packaging/bpi-m4-kernel.spec` | Add a patch after Patch70; Patch71 is currently available; apply it to Server and Media |
+| `patches/linux/60-emmc-bounded-write.patch`, `packaging/bpi-m4-kernel.spec` | Scratch-write draft registered as Patch71; native Server/Media builds pending |
 | `src/linux/peripherals/fc.config`, `config/kernel.required.config` | Both currently require modular eMMC; resolve early-boot requirements deliberately |
 | `config/kernel.config` | Base says eMMC=y, but fc.config overrides it to m; inspect the final packaged config |
 | `src/linux/peripherals/board-fc.dtsi` | Existing eMMC node, compatible `bananapi,bpi-m4-emmc-test`, bus-width=1, max-frequency=20000000 |
 | `packaging/files/bpi-m4-peripherals.conf` | Current userspace module option `emmc_rtd129x activate=1` |
-| `patches/linux/mmc-readonly-core.patch` | Blocks MMC write-cache activation on read-only cards; writable mode needs an explicit cache policy |
+| `src/linux/peripherals/mmc-readonly-core.patch` | Pristine RO cache guard, extended by Patch71 with an explicit no-cache quirk |
 | `src/initramfs/init-sd`, `src/initramfs/sd-root.bash` | Root PARTUUID discovery is reusable, but policy validation is SD-specific |
 | `bpi_packaging/initramfs.py`, `bpi_packaging/sd_boot.py` | Generic initramfs has no kernel eMMC modules/modprobe closure |
 | `scripts/bpi-m4-bootctl` | Extlinux currently passes `${bpi_sd_args}` for both modes |
 | `tests/check-emmc-clock.bash`, `tests/emmc-clock-harness.c` | Existing actual-function clock regression; retain it |
 
-The driver has more than a read-only device flag:
+The pristine imported driver has more than a read-only device flag. Patch71
+addresses the following write-path blockers; hardware qualification is pending:
 
 - `em_allowed()` only accepts read data, CMD17/CMD18, bounded CMD23 and CMD12;
   CMD24/CMD25 writes are rejected. CMD6 permits only ERASE_GROUP_DEF=1 and

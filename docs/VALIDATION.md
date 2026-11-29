@@ -73,3 +73,11 @@ passed all 21 regressions and the eMMC clock guard. Server
 `7.3.5-9.d0f2b348dea1.bpi_m4.fc45`, with matching devel RPMs, are published
 and present in COPR repository metadata. Hardware verification of the defaults
 without explicit boot options remains pending; the measured expansion used r8.
+
+The local eMMC scratch-write draft for kernel r10 passes 92 executions of
+actual patched driver functions, plus the clock guard. Local Python regressions
+pass 21 of 22 tests; the existing RPM-hook test fails with temporary transaction
+lock `Permission denied`, also outside the sandbox. No r10 native builds or
+physical eMMC write tests have run. Read-only inspection reconfirmed the
+documented eMMC CID/capacity and the working Media r8 SD root. See
+[EMMC-RW.md](EMMC-RW.md) for the draft policy and remaining qualification.

@@ -337,6 +337,38 @@
       "submitter": "vorona"
     }
   ],
+  "emmc_rw": {
+    "actual_driver_harness_executions": 92,
+    "cache_enabled": false,
+    "clock_guard": "passed",
+    "date": "2026-11-29",
+    "default_readonly": true,
+    "emmc_root_boot_tested": false,
+    "hardware_writes_tested": false,
+    "kernel_revision": 10,
+    "local_suite": {
+      "failure": "Existing RPM-hook regression: temporary transaction lock Permission denied, also outside sandbox",
+      "passed": 21,
+      "total": 22
+    },
+    "native_builds": "not_submitted",
+    "patch": "patches/linux/60-emmc-bounded-write.patch",
+    "readonly_inspection": {
+      "emmc_bytes": 7818182656,
+      "emmc_cid": "150100384754463452067cbd8cc79813",
+      "emmc_device": "/dev/mmcblk1",
+      "emmc_mounted": false,
+      "emmc_ro": 1,
+      "emmc_sectors": 15269888,
+      "emmc_type": "MMC",
+      "kernel": "7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7",
+      "proc_config_available": false,
+      "proc_swaps_available": false,
+      "root": "/dev/mmcblk0p1 ext4 rw,noatime"
+    },
+    "sector_zero_writable": false,
+    "state": "local_scratch_write_draft"
+  },
   "firmware_downloader": {
     "build_id": 11405703,
     "firmware_included": false,

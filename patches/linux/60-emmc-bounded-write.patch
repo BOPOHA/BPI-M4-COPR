@@ -1,0 +1,660 @@
+--- a/drivers/mmc/host/emmc-rtd129x.c
++++ b/drivers/mmc/host/emmc-rtd129x.c
+@@ -26,7 +26,7 @@
+  * and the wrapper says DMA_DONE; and busy left to the MMC core's CMD13
+  * polling.
+  *
+- * BPI-M4 pilot: explicitly activated, read-only, at most one page per read,
++ * BPI-M4 pilot: explicitly activated, read-only by default, bounded opt-in user-area writes,
+  * one-bit legacy timing <=20 MHz. RTD1395 VERID/HCON and the inherited
+  * 80/100/200 MHz firmware PLL are checked before controller writes. Firmware pad
+  * voltage and phases are retained. No PLL programming, tuning or HS200.
+@@ -47,6 +47,8 @@
+ #include <linux/mfd/syscon.h>
+ #include <linux/regmap.h>
+ #include <linux/workqueue.h>
++#include <linux/unaligned.h>
++#include <linux/scatterlist.h>
+ #include "../core/card.h"
+ 
+ /* DesignWare core */
+@@ -113,6 +115,7 @@
+ #define  BMOD_DE		BIT(7)
+ #define EM_DBADDR		0x088
+ #define EM_IDSTS		0x08c
++#define  IDSTS_ERROR		(BIT(2) | BIT(4) | BIT(5) | BIT(9))
+ #define EM_IDINTEN		0x090
+ #define EM_CARDTHRCTL		0x100
+ #define EM_DATA			0x200	/* the FIFO */
+@@ -167,7 +170,7 @@
+ #define EM_DDR_REG		0x10c
+ #define EM_DQS_CTRL1		0x498
+ 
+-enum em_state { ST_IDLE, ST_CMD, ST_DATA, ST_STOP };
++enum em_state { ST_IDLE, ST_CMD, ST_DATA, ST_STOP, ST_BUSY };
+ 
+ struct em_host {
+ 	struct device *dev;
+@@ -193,6 +196,11 @@
+ 	int sg_count;
+ 	int nr_desc;
+ 	struct delayed_work timeout;
++	struct delayed_work program_poll;
++	struct mmc_command status_cmd;
++	unsigned long deadline, program_deadline;
++	struct mmc_card *init_card;
++	bool write_qualified, program_pending;
+ 	bool rtd1395;
+ 	bool failed, dma_active;
+ 	void *bounce;
+@@ -201,39 +209,144 @@
+ 
+ static bool activate;
+ module_param(activate, bool, 0444);
+-MODULE_PARM_DESC(activate, "Explicitly activate the unvalidated read-only BPI-M4 eMMC pilot");
+-
+-/* Initialization permits only two volatile EXT_CSD controls. No partition switch. */
+-static bool em_allowed(struct mmc_request *mrq)
+-{
+- struct mmc_data *d = mrq->data;
+- if (d && (d->flags != MMC_DATA_READ || d->blksz != 512 || !d->blocks ||
+-           d->blocks > PAGE_SIZE / 512))
+-  return false;
+- if (mrq->stop && (mrq->stop->opcode != MMC_STOP_TRANSMISSION || mrq->stop->arg))
+-  return false;
+- if (mrq->sbc && (!d || mrq->cmd->opcode != MMC_READ_MULTIPLE_BLOCK ||
+-                 mrq->sbc->opcode != MMC_SET_BLOCK_COUNT || mrq->sbc->arg != d->blocks))
+-  return false;
+- switch (mrq->cmd->opcode) {
+- case 0: case 1: case 2: case 3: case 7: case 9: case 13: case 16:
+-  return !d && !mrq->sbc;
+- case 6: {
+-  u32 arg = mrq->cmd->arg;
+-  u32 index = (arg >> 16) & 255, value = (arg >> 8) & 255;
+-  return !d && !mrq->sbc && (arg >> 24) == MMC_SWITCH_MODE_WRITE_BYTE &&
+-   (arg & 255) == EXT_CSD_CMD_SET_NORMAL && value == 1 &&
+-   (index == EXT_CSD_ERASE_GROUP_DEF || index == EXT_CSD_POWER_OFF_NOTIFICATION);
+- }
+- case 8:
+-  return d && d->blocks == 1 && !mrq->sbc;
+- case 17:
+-  return d && d->blocks == 1 && !mrq->sbc;
+- case 18:
+-  return d;
+- default:
+-  return false;
+- }
++MODULE_PARM_DESC(activate, "Explicitly activate the BPI-M4 eMMC pilot (read-only by default)");
++
++/* Immutable qualification parameters; default stays read-only. */
++static bool write_enable;
++module_param(write_enable, bool, 0444);
++MODULE_PARM_DESC(write_enable, "Opt in to CID/capacity/range-bound user-area writes");
++static char *scratch_cid;
++module_param(scratch_cid, charp, 0444);
++MODULE_PARM_DESC(scratch_cid, "Exact 32-hex-digit eMMC CID for write qualification");
++static unsigned long long user_sectors, scratch_start, scratch_sectors;
++module_param(user_sectors, ullong, 0444);
++MODULE_PARM_DESC(user_sectors, "Exact EXT_CSD user-area capacity in 512-byte sectors");
++module_param(scratch_start, ullong, 0444);
++MODULE_PARM_DESC(scratch_start, "First writable user-area sector (nonzero scratch range)");
++module_param(scratch_sectors, ullong, 0444);
++MODULE_PARM_DESC(scratch_sectors, "Number of writable scratch sectors");
++
++static bool em_write_identity(struct mmc_card *card)
++{
++	char cid[33];
++
++	if (!write_enable || !card || !mmc_card_mmc(card) || !scratch_cid ||
++	    strlen(scratch_cid) != 32 || !user_sectors || user_sectors > U32_MAX ||
++	    !scratch_start || !scratch_sectors || scratch_start >= user_sectors ||
++	    scratch_sectors > user_sectors - scratch_start)
++		return false;
++	snprintf(cid, sizeof(cid), "%08x%08x%08x%08x", card->raw_cid[0],
++		 card->raw_cid[1], card->raw_cid[2], card->raw_cid[3]);
++	return !strcmp(cid, scratch_cid);
++}
++
++static bool em_write_card(struct em_host *h)
++{
++	struct mmc_card *card = h->mmc->card;
++
++	return h->write_qualified && em_write_identity(card) &&
++		mmc_card_is_blockaddr(card) && card->ext_csd.sectors == user_sectors &&
++		!(card->ext_csd.part_config & EXT_CSD_PART_CONFIG_ACC_MASK) &&
++		!card->ext_csd.cache_ctrl && !mmc_card_readonly(card);
++}
++
++/* init_card runs before EXT_CSD decoding. Only its measured reply can
++ * release the initial RO flag; reinitialization always fails closed.
++ */
++static void em_qualify_ext_csd(struct em_host *h)
++{
++	struct mmc_card *card = h->init_card;
++	u8 *ext = h->bounce;
++
++	h->write_qualified = em_write_identity(card) &&
++		get_unaligned_le32(ext + EXT_CSD_SEC_CNT) == user_sectors &&
++		!(ext[EXT_CSD_PART_CONFIG] & EXT_CSD_PART_CONFIG_ACC_MASK) &&
++		!ext[EXT_CSD_CACHE_CTRL] && !ext[EXT_CSD_DATA_SECTOR_SIZE];
++	if (!card)
++		return;
++	if (h->write_qualified)
++		card->state &= ~MMC_STATE_READONLY;
++	else
++		mmc_card_set_readonly(card);
++}
++
++static bool em_data_valid(struct mmc_data *data)
++{
++	struct scatterlist *sg;
++	u64 bytes = 0;
++	int i;
++
++	if ((data->flags != MMC_DATA_READ && data->flags != MMC_DATA_WRITE) ||
++	    data->blksz != 512 || !data->blocks || data->blocks > PAGE_SIZE / 512 ||
++	    !data->sg || !data->sg_len)
++		return false;
++	for_each_sg(data->sg, sg, data->sg_len, i)
++		bytes += sg->length;
++	return bytes == data->blksz * data->blocks;
++}
++
++static bool em_response_is_r1(struct mmc_command *cmd)
++{
++	return (cmd->flags & (MMC_RSP_PRESENT | MMC_RSP_CRC | MMC_RSP_136)) ==
++		(MMC_RSP_PRESENT | MMC_RSP_CRC);
++}
++
++/* No partition switch, permanent change, erase or volatile cache enable. */
++static bool em_allowed(struct em_host *h, struct mmc_request *mrq)
++{
++	struct mmc_data *d = mrq->data;
++	u32 op = mrq->cmd->opcode;
++	bool multi = op == MMC_READ_MULTIPLE_BLOCK || op == MMC_WRITE_MULTIPLE_BLOCK;
++	bool write = op == MMC_WRITE_BLOCK || op == MMC_WRITE_MULTIPLE_BLOCK;
++
++	if (mrq->cmd->data != d || (d && (!em_data_valid(d) ||
++	    !em_response_is_r1(mrq->cmd) || d->stop != mrq->stop)))
++		return false;
++	if (mrq->stop && (!d || !multi ||
++	    mrq->stop->opcode != MMC_STOP_TRANSMISSION || mrq->stop->arg ||
++	    mrq->stop->data || !em_response_is_r1(mrq->stop)))
++		return false;
++	if (mrq->sbc && (!d || !multi || mrq->sbc->opcode != MMC_SET_BLOCK_COUNT ||
++	    mrq->sbc->arg != d->blocks || mrq->sbc->data || !em_response_is_r1(mrq->sbc)))
++		return false;
++	if (d && multi && !mrq->sbc && !mrq->stop)
++		return false;
++	if (write) {
++		u64 sector = mrq->cmd->arg;
++
++		return d && d->flags == MMC_DATA_WRITE && em_write_card(h) &&
++			(op != MMC_WRITE_BLOCK || d->blocks == 1) &&
++			sector >= scratch_start && sector - scratch_start < scratch_sectors &&
++			d->blocks <= scratch_sectors - (sector - scratch_start);
++	}
++	if (d && d->flags != MMC_DATA_READ)
++		return false;
++	switch (op) {
++	case 0: case 1: case 2: case 3: case 7: case 9: case 13: case 16:
++		return !d && !mrq->sbc && !mrq->stop;
++	case MMC_STOP_TRANSMISSION:
++		return !d && !mrq->sbc && !mrq->stop && !mrq->cmd->arg;
++	case MMC_SWITCH: {
++		u32 arg = mrq->cmd->arg;
++		u32 index = (arg >> 16) & 255, value = (arg >> 8) & 255;
++
++		if (d || mrq->sbc || mrq->stop || !em_response_is_r1(mrq->cmd) ||
++		    (arg >> 24) != MMC_SWITCH_MODE_WRITE_BYTE ||
++		    (arg & 255) != EXT_CSD_CMD_SET_NORMAL)
++			return false;
++		return (index == EXT_CSD_ERASE_GROUP_DEF && value == 1) ||
++			(index == EXT_CSD_POWER_OFF_NOTIFICATION &&
++			 value >= EXT_CSD_POWER_ON && value <= EXT_CSD_POWER_OFF_LONG);
++	}
++	case MMC_SEND_EXT_CSD:
++		return d && d->blocks == 1 && !mrq->cmd->arg && !mrq->sbc;
++	case MMC_READ_SINGLE_BLOCK:
++		return d && d->blocks == 1 && !mrq->sbc;
++	case MMC_READ_MULTIPLE_BLOCK:
++		return d;
++	default:
++		return false;
++	}
+ }
+ 
+ static void em_release_dma(void *data)
+@@ -346,36 +459,49 @@
+ 
+ static int em_prepare_data(struct em_host *h, struct mmc_data *data)
+ {
+- u32 val, len = data->blksz * data->blocks;
+- int ret;
+- if (data->flags != MMC_DATA_READ || !len || len > PAGE_SIZE)
+-  return -EROFS;
+- memset(h->bounce, 0, PAGE_SIZE);
+- memset(h->desc, 0, EM_NR_DESC * sizeof(*h->desc));
+- h->desc[0].des0 = cpu_to_le32(DES0_OWN | DES0_CH | DES0_FS | DES0_LD | DES0_DIC);
+- h->desc[0].des1 = cpu_to_le32(len);
+- h->desc[0].des2 = cpu_to_le32(h->bounce_dma);
+- h->desc[0].des3 = cpu_to_le32(h->desc_dma + sizeof(*h->desc));
+- h->desc[1].des3 = cpu_to_le32(h->desc_dma + sizeof(*h->desc));
+- h->nr_desc = 1;
+- dma_wmb();
+- ret = regmap_write(h->sb2, SB2_SYNC, 0);
+- if (ret) return ret;
+- dmb(sy);
+- ret = em_reset(h, CTRL_DMA_RESET);
+- if (ret) return ret;
+- em_write(h, EM_BMOD, BMOD_SWR);
+- ret = readl_poll_timeout_atomic(h->base + EM_BMOD, val, !(val & BMOD_SWR), 1, 1000);
+- if (ret)
+-  return ret;
+- em_write(h, EM_DBADDR, h->desc_dma);
+- em_write(h, EM_BMOD, BMOD_DE);
+- writel(0, h->base + EM_SWC_SEL);
+- writel(0, h->base + EM_CP);
+- em_write(h, EM_BLKSIZ, data->blksz);
+- em_write(h, EM_BYTCNT, len);
+- h->dma_active = true;
+- return 0;
++	u32 val, len;
++	int ret;
++
++	if (h->failed || h->dma_active)
++		return -EIO;
++	if (!em_data_valid(data))
++		return -EINVAL;
++	len = data->blksz * data->blocks;
++	if (data->flags == MMC_DATA_WRITE) {
++		if (sg_copy_to_buffer(data->sg, data->sg_len, h->bounce, len) != len)
++			return -EFAULT;
++	} else {
++		memset(h->bounce, 0, PAGE_SIZE);
++	}
++	memset(h->desc, 0, EM_NR_DESC * sizeof(*h->desc));
++	h->desc[0].des0 = cpu_to_le32(DES0_OWN | DES0_CH | DES0_FS | DES0_LD | DES0_DIC);
++	h->desc[0].des1 = cpu_to_le32(len);
++	h->desc[0].des2 = cpu_to_le32(h->bounce_dma);
++	h->desc[0].des3 = cpu_to_le32(h->desc_dma + sizeof(*h->desc));
++	h->desc[1].des3 = cpu_to_le32(h->desc_dma + sizeof(*h->desc));
++	h->nr_desc = 1;
++	dma_wmb();
++	ret = regmap_write(h->sb2, SB2_SYNC, 0);
++	if (ret)
++		return ret;
++	dmb(sy);
++	/* From the first controller write onward, retain buffers on failure. */
++	h->dma_active = true;
++	ret = em_reset(h, CTRL_DMA_RESET);
++	if (ret)
++		return ret;
++	em_write(h, EM_BMOD, BMOD_SWR);
++	ret = readl_poll_timeout_atomic(h->base + EM_BMOD, val, !(val & BMOD_SWR), 1, 1000);
++	if (ret)
++		return ret;
++	em_write(h, EM_DBADDR, h->desc_dma);
++	em_write(h, EM_BMOD, BMOD_DE);
++	em_write(h, EM_IDSTS, 0xffffffff);
++	writel(0, h->base + EM_SWC_SEL);
++	writel(0, h->base + EM_CP);
++	em_write(h, EM_BLKSIZ, data->blksz);
++	em_write(h, EM_BYTCNT, len);
++	return 0;
+ }
+ 
+ static void em_finish(struct em_host *h);
+@@ -385,10 +511,12 @@
+ {
+ 	struct mmc_data *data = state == ST_CMD ? cmd->data : NULL;
+ 	u32 flags = CMD_START | CMD_USE_HOLD_REG | cmd->opcode;
++	unsigned long delay;
++	int ret;
+ 
+ 	if (cmd->opcode == MMC_GO_IDLE_STATE)
+ 		flags |= CMD_INIT;
+-	if (state == ST_STOP)
++	if (state == ST_STOP || cmd->opcode == MMC_STOP_TRANSMISSION)
+ 		flags |= CMD_STOP;
+ 	if (cmd->flags & MMC_RSP_PRESENT) {
+ 		flags |= CMD_RESP_EXP;
+@@ -415,12 +543,16 @@
+ 			h->need |= INT_ACD;
+ 		}
+ 		h->got = 0;
+-  if (em_prepare_data(h, data)) {
+-   h->failed = true;
+-   h->mrq->cmd->error = data->error = -EIO;
+-   em_finish(h);
+-   return;
+-  }
++		ret = em_prepare_data(h, data);
++
++		if (ret) {
++			h->failed = h->dma_active;
++			h->mrq->cmd->error = data->error = ret;
++			if (data->stop)
++				data->stop->error = ret;
++			em_finish(h);
++			return;
++		}
+ 	}
+ 
+ 	h->cmd = cmd;
+@@ -433,14 +565,14 @@
+ 	em_write(h, EM_CMDARG, cmd->arg);
+ 	wmb();
+ 	em_write(h, EM_CMD, flags);
+-	/*
+-	 * A tuning block sampled at a bad phase can leave the data state
+-	 * machine waiting for good without the data timeout ever coming; the
+-	 * reset in em_end_data() gets it out.
++	/* A command timeout covers delayed or missing controller interrupts.
++	 * Internal status commands share one bounded programming deadline.
+ 	 */
+-	schedule_delayed_work(&h->timeout, msecs_to_jiffies(
+-			      cmd->opcode == MMC_SEND_TUNING_BLOCK_HS200 ?
+-			      EM_TUNING_TIMEOUT_MS : EM_TIMEOUT_MS));
++	delay = msecs_to_jiffies(EM_TIMEOUT_MS);
++	h->deadline = state == ST_BUSY ? h->program_deadline : jiffies + delay;
++	if (state == ST_BUSY)
++		delay = time_before(jiffies, h->deadline) ? h->deadline - jiffies : 1;
++	mod_delayed_work(system_wq, &h->timeout, delay);
+ }
+ 
+ static void em_read_resp(struct em_host *h, struct mmc_command *cmd)
+@@ -462,6 +594,8 @@
+ 	struct mmc_request *mrq = h->mrq;
+ 
+ 	cancel_delayed_work(&h->timeout);
++	cancel_delayed_work(&h->program_poll);
++	h->program_pending = false;
+ 	em_write(h, EM_INTMASK, 0);
+ 	dev_dbg(h->dev, "CMD%u arg %08x: %d resp %08x%s data %d rint %08x status %08x\n",
+ 		mrq->cmd->opcode, mrq->cmd->arg, mrq->cmd->error, mrq->cmd->resp[0],
+@@ -486,25 +620,31 @@
+ 
+ static void em_end_data(struct em_host *h, struct mmc_data *data, int err)
+ {
+- if (err) {
+-  /* No unmapping of caller SG or freeing uncertain DMA destinations. */
+-  h->failed = true;
+-  em_write(h, EM_INTMASK, 0);
+-  em_write(h, EM_BMOD, 0);
+-  dev_err(h->dev, "eMMC DMA error: host frozen; physical reset required\n");
+- } else {
+-  dma_rmb();
+-  h->dma_active = false;
+-  h->desc[0].des0 = 0;
+-  if (sg_copy_from_buffer(data->sg, data->sg_len, h->bounce,
+-                           data->blksz * data->blocks) != data->blksz * data->blocks)
+-   err = -EFAULT;
+- }
+- data->error = err;
+- data->bytes_xfered = err ? 0 : data->blksz * data->blocks;
+- if (data->stop)
+-  data->stop->error = err;
+- em_finish(h);
++	if (err) {
++		/* Never reuse or free uncertain controller DMA storage. */
++		h->failed = true;
++		em_write(h, EM_INTMASK, 0);
++		em_write(h, EM_BMOD, 0);
++		dev_err(h->dev, "eMMC I/O error: host frozen; physical reset required\n");
++	} else {
++		dma_rmb();
++		h->dma_active = false;
++		h->desc[0].des0 = 0;
++		if (data->flags == MMC_DATA_READ) {
++			if (sg_copy_from_buffer(data->sg, data->sg_len, h->bounce,
++					       data->blksz * data->blocks) != data->blksz * data->blocks)
++				err = -EFAULT;
++			else if (h->mrq->cmd->opcode == MMC_SEND_EXT_CSD)
++				em_qualify_ext_csd(h);
++		}
++	}
++	data->error = err;
++	data->bytes_xfered = err ? 0 : data->blksz * data->blocks;
++	if (err)
++		h->mrq->cmd->error = err;
++	if (data->stop)
++		data->stop->error = err;
++	em_finish(h);
+ }
+ 
+ /*
+@@ -520,16 +660,14 @@
+ 	u32 total = data->blksz * data->blocks, isr;
+ 	int ret;
+ 
+-	if (data->flags & MMC_DATA_WRITE)
+-		return 0;
+ 	ret = read_poll_timeout_atomic(readl, isr, (isr & ISR_DMA_DONE) &&
+ 				       em_read(h, EM_TBBCNT) == total,
+ 				       1, 5000, false, h->base + EM_ISR);
+  dma_rmb();
+  /* This wrapper leaves OWN set; completion uses DMA_DONE plus byte count. */
+ 	writel(ISR_DMA_DONE, h->base + EM_ISR);
+-	if (ret) {
+-		dev_err(h->dev, "read DMA not done: %u of %u bytes, ISR %08x\n",
++	if (ret || (em_read(h, EM_IDSTS) & IDSTS_ERROR)) {
++		dev_err(h->dev, "DMA not done: %u of %u bytes, ISR %08x\n",
+ 			em_read(h, EM_TBBCNT), total, isr);
+ 		return -EIO;
+ 	}
+@@ -537,6 +675,22 @@
+ }
+ 
+ /* Runs the request on from what the hard irq or the timeout found */
++static bool em_r1_error(u32 status)
++{
++	return R1_STATUS(status) || (status & (R1_CARD_IS_LOCKED | R1_SWITCH_ERROR |
++					     R1_UNDERRUN | R1_OVERRUN));
++}
++
++static void em_start_program_poll(struct em_host *h)
++{
++	h->program_pending = false;
++	memset(&h->status_cmd, 0, sizeof(h->status_cmd));
++	h->status_cmd.opcode = MMC_SEND_STATUS;
++	h->status_cmd.arg = h->mmc->card->rca << 16;
++	h->status_cmd.flags = MMC_RSP_R1 | MMC_CMD_AC;
++	em_start_cmd(h, &h->status_cmd, ST_BUSY);
++}
++
+ static void em_advance(struct em_host *h, u32 rint, bool timeout)
+ {
+ 	struct mmc_command *cmd = h->cmd;
+@@ -547,8 +701,8 @@
+ 		if (timeout || (rint & INT_CMD_ERR)) {
+ 			cmd->error = timeout ? -ETIMEDOUT :
+ 				     rint & INT_RTO ? -ETIMEDOUT : -EILSEQ;
+-			if (data) {
+-				em_end_data(h, data, cmd->error);
++			if (h->mrq->data) {
++				em_end_data(h, h->mrq->data, cmd->error);
+ 				return;
+ 			}
+ 			h->failed = true;
+@@ -558,6 +712,16 @@
+ 		if (!(rint & INT_CD))
+ 			return;
+ 		em_read_resp(h, cmd);
++		if (em_response_is_r1(cmd) && em_r1_error(cmd->resp[0])) {
++			cmd->error = -EIO;
++			if (h->mrq->data)
++				em_end_data(h, h->mrq->data, -EIO);
++			else {
++				h->failed = true;
++				em_finish(h);
++			}
++			return;
++		}
+ 		if (cmd == h->mrq->sbc) {
+ 			em_start_cmd(h, h->mrq->cmd, ST_CMD);
+ 			return;
+@@ -578,9 +742,54 @@
+ 		h->got |= rint;
+ 		if ((h->got & h->need) != h->need)
+ 			return;
+-		if (data->stop && !h->mrq->sbc)
++		if (data->stop && !h->mrq->sbc) {
+ 			data->stop->resp[0] = em_read(h, EM_RESP1);
+-		em_end_data(h, data, em_wait_dma(h, data));
++			if (em_r1_error(data->stop->resp[0])) {
++				em_end_data(h, data, -EIO);
++				return;
++			}
++		}
++		{
++			int ret = em_wait_dma(h, data);
++
++			if (ret || data->flags == MMC_DATA_READ) {
++				em_end_data(h, data, ret);
++				return;
++			}
++		}
++		/* DMA and auto-stop are complete. Programming must also reach TRAN.
++		 * Leave bytes_xfered zero and retain storage until status confirms it.
++		 */
++		cancel_delayed_work(&h->timeout);
++		h->program_deadline = jiffies + msecs_to_jiffies(EM_TIMEOUT_MS);
++		em_start_program_poll(h);
++		return;
++	case ST_BUSY:
++		if (timeout || (rint & (INT_CMD_ERR | INT_DATA_ERR))) {
++			em_end_data(h, h->mrq->data, timeout || (rint & INT_RTO) ?
++				    -ETIMEDOUT : -EILSEQ);
++			return;
++		}
++		if (!(rint & INT_CD))
++			return;
++		em_read_resp(h, cmd);
++		if (em_r1_error(cmd->resp[0])) {
++			em_end_data(h, h->mrq->data, -EIO);
++			return;
++		}
++		if (mmc_ready_for_data(cmd->resp[0])) {
++			em_end_data(h, h->mrq->data, 0);
++			return;
++		}
++		if (time_after_eq(jiffies, h->program_deadline) ||
++		    (R1_CURRENT_STATE(cmd->resp[0]) != R1_STATE_PRG &&
++		     R1_CURRENT_STATE(cmd->resp[0]) != R1_STATE_TRAN)) {
++			em_end_data(h, h->mrq->data, -ETIMEDOUT);
++			return;
++		}
++		em_write(h, EM_INTMASK, 0);
++		h->program_pending = true;
++		mod_delayed_work(system_wq, &h->program_poll, msecs_to_jiffies(1));
+ 		return;
+ 	case ST_STOP:
+ 		if (timeout || (rint & INT_CMD_ERR))
+@@ -632,7 +841,9 @@
+ 	unsigned long flags;
+ 
+ 	spin_lock_irqsave(&h->lock, flags);
+-	if (h->mrq) {
++	if (h->mrq && time_before(jiffies, h->deadline)) {
++		mod_delayed_work(system_wq, &h->timeout, h->deadline - jiffies);
++	} else if (h->mrq) {
+ 		dev_err(h->dev, "CMD%u timed out: RINTSTS %08x STATUS %08x IDSTS %08x\n",
+ 			h->cmd->opcode, em_read(h, EM_RINTSTS),
+ 			em_read(h, EM_STATUS), em_read(h, EM_IDSTS));
+@@ -641,6 +852,21 @@
+ 	em_unlock_and_report(h, flags);
+ }
+ 
++static void em_program_poll(struct work_struct *work)
++{
++	struct em_host *h = container_of(work, struct em_host, program_poll.work);
++	unsigned long flags;
++
++	spin_lock_irqsave(&h->lock, flags);
++	if (h->mrq && h->state == ST_BUSY && h->program_pending) {
++		if (time_after_eq(jiffies, h->program_deadline))
++			em_end_data(h, h->mrq->data, -ETIMEDOUT);
++		else
++			em_start_program_poll(h);
++	}
++	em_unlock_and_report(h, flags);
++}
++
+ static void em_request(struct mmc_host *mmc, struct mmc_request *mrq)
+ {
+ 	struct em_host *h = mmc_priv(mmc);
+@@ -648,7 +874,7 @@
+ 
+  if (mrq->data)
+   mrq->data->bytes_xfered = 0;
+- if (h->failed || !em_allowed(mrq)) {
++ if (h->failed || !em_allowed(h, mrq)) {
+   int error = h->failed ? -EIO : -EROFS;
+   /* MMC core treats unsupported optional cache/HPI switches as EBADMSG. */
+   if (!h->failed && mrq->cmd->opcode == MMC_SWITCH &&
+@@ -682,13 +908,21 @@
+ 
+ }
+ 
+-static int em_ro(struct mmc_host *mmc) { return 1; }
++static int em_ro(struct mmc_host *mmc)
++{
++	struct em_host *h = mmc_priv(mmc);
++
++	return h->failed || !em_write_card(h);
++}
+ 
+ static void em_init_card(struct mmc_host *mmc, struct mmc_card *card)
+ {
+- /* MMC initialization does not consult get_ro, unlike the SD path. */
+- mmc_card_set_readonly(card);
+- card->quirks |= MMC_QUIRK_BROKEN_HPI;
++	struct em_host *h = mmc_priv(mmc);
++
++	h->init_card = card;
++	h->write_qualified = false;
++	mmc_card_set_readonly(card);
++	card->quirks |= MMC_QUIRK_BROKEN_HPI | MMC_QUIRK_NO_MMC_CACHE;
+ }
+ 
+ static const struct mmc_host_ops em_ops = {
+@@ -767,6 +1001,7 @@
+ 	h->mmc = mmc;
+ 	spin_lock_init(&h->lock);
+ 	INIT_DELAYED_WORK(&h->timeout, em_timeout);
++	INIT_DELAYED_WORK(&h->program_poll, em_program_poll);
+ 
+ 	h->base = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(h->base))
+@@ -852,6 +1087,7 @@
+ 
+ 	mmc_remove_host(h->mmc);
+ 	cancel_delayed_work_sync(&h->timeout);
++	cancel_delayed_work_sync(&h->program_poll);
+ 	em_write(h, EM_INTMASK, 0);
+ }
+ 
+--- a/drivers/mmc/core/mmc.c
++++ b/drivers/mmc/core/mmc.c
+@@ -1891,7 +1891,8 @@
+ 	 * DEFAULT_CACHE_EN_TIMEOUT_MS and do it for all cards.
+ 	 */
+ 	/* A read-only host must not enable the card's write cache. */
+-	if (card->ext_csd.cache_size > 0 && !mmc_card_readonly(card)) {
++	if (card->ext_csd.cache_size > 0 && !mmc_card_readonly(card) &&
++	    !(card->quirks & MMC_QUIRK_NO_MMC_CACHE)) {
+ 		unsigned int timeout_ms = MIN_CACHE_EN_TIMEOUT_MS;
+ 
+ 		timeout_ms = max(card->ext_csd.generic_cmd6_time, timeout_ms);
+--- a/include/linux/mmc/card.h
++++ b/include/linux/mmc/card.h
+@@ -332,6 +332,8 @@
+ #define MMC_QUIRK_BROKEN_MDT    (1<<19) /* Wrong manufacturing year */
+ #define MMC_QUIRK_FIXED_SECURE_ERASE_TRIM_TIME	(1<<20) /* Secure erase/trim time is fixed regardless of size */
+ 
++#define MMC_QUIRK_NO_MMC_CACHE	(1<<21) /* Keep volatile eMMC write cache disabled */
++
+ 	bool			written_flag;	/* Indicates eMMC has been written since power on */
+ 	bool			reenable_cmdq;	/* Re-enable Command Queue */
+ 
