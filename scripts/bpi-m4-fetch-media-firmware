@@ -1,0 +1,31 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -euo pipefail
+config=/usr/share/bpi-m4/media-firmware.json
+directory=/usr/lib/firmware/realtek/rtd1395
+while (( $# )); do
+    case $1 in
+        --config) config=${2:?}; shift 2;;
+        --directory) directory=${2:?}; shift 2;;
+        *) echo 'Usage: bpi-m4-fetch-media-firmware [--config FILE] [--directory DIR]' >&2; exit 2;;
+    esac
+done
+url=$(jq -er .url "$config")
+digest=$(jq -er .sha256 "$config")
+bytes=$(jq -er .bytes "$config")
+mkdir -p -- "$directory"
+exec 9>"$directory/.download.lock"
+flock -x 9
+stage=$(mktemp -d "$directory/.download.XXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+curl --fail --location --proto '=https' --proto-redir '=https' \
+    --connect-timeout 20 --max-time 300 --retry 3 --output "$stage/bluecore.audio" "$url"
+printf '%s  %s\n' "$digest" "$stage/bluecore.audio" | sha256sum --check --strict
+test "$(stat -c %s "$stage/bluecore.audio")" -eq "$bytes"
+printf '%s  bluecore.audio\n' "$digest" >"$stage/SHA256SUMS"
+chmod 0644 "$stage/bluecore.audio" "$stage/SHA256SUMS"
+mv -f -- "$stage/bluecore.audio" "$directory/bluecore.audio"
+mv -f -- "$stage/SHA256SUMS" "$directory/SHA256SUMS"
+echo "Firmware downloaded to $directory. It has not been started."

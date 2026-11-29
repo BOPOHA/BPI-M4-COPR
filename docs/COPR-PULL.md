@@ -42,8 +42,8 @@ copr-cli build-package --nowait -r fedora-45-aarch64 --name bpi-m4-board-support
 
 The configuration helper edits existing upload sources and adds missing packages.
 It does not upload SRPMs or start builds. Webhook rebuilding is off; request
-build-package explicitly. Media firmware is excluded until redistribution rights
-are resolved. Module checks retain the exact kernel-devel RPM/key/ABI pins in
+build-package explicitly. Media firmware packaging contains only an explicit downloader and metadata;
+the vendor blob is never included in an RPM or SRPM. Module checks retain the exact kernel-devel RPM/key/ABI pins in
 inputs.module-check.lock.json; review that lock when selecting a new kernel.
 
 COPR Git pull is the only supported build interface. Local SRPM/Mock targets,

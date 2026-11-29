@@ -27,13 +27,12 @@ class CoprSourceTests(TestCase):
     def test_non_kernel_packages_select_one_srpm(self):
         for spec, alias in [('board-support', 'board'), ('sd-boot', 'sd-boot'),
                             ('native-codecs', 'codecs'), ('build-checks', 'checks'),
-                            ('module-checks', 'module-checks')]:
+                            ('module-checks', 'module-checks'), ('media-firmware', 'firmware')]:
             with self.subTest(spec=spec):
                 self.assertEqual(selection('packaging/bpi-m4-'+spec+'.spec')[2], alias)
 
-    def test_firmware_unknown_and_external_specs_are_rejected(self):
-        for spec in ['packaging/bpi-m4-media-firmware.spec',
-                     'packaging/missing.spec', '/tmp/bpi-m4-kernel.spec',
+    def test_unknown_and_external_specs_are_rejected(self):
+        for spec in ['packaging/missing.spec', '/tmp/bpi-m4-kernel.spec',
                      'packaging/../README.md']:
             with self.subTest(spec=spec), self.assertRaises(subprocess.CalledProcessError):
                 selection(spec)

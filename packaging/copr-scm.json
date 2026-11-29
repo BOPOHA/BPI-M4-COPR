@@ -52,6 +52,13 @@
       "component": "checks",
       "profile": "server",
       "alias": "checks"
+    },
+    {
+      "name": "bpi-m4-media-firmware",
+      "spec": "packaging/bpi-m4-media-firmware.spec",
+      "component": "firmware",
+      "profile": "server",
+      "alias": "firmware"
     }
   ]
 }

@@ -20,11 +20,27 @@ Media hardware qualification.
 - Size: 4,319,769 bytes.
 - SHA-256: `774832da0a18c1ba837ff41926502fb8444e83397562c7170c71435416aff4df`.
 
-[config/media-firmware.json](../config/media-firmware.json) pins URL, size and
-digest. The retained firmware SPEC documents its source and hash, size,
-load-area and provenance checks. It is excluded from packaging/copr-scm.json;
-there is no supported local build target. Redistribution rights are unresolved.
-Review upstream terms before any firmware publication. Server images exclude it.
+[config/media-firmware.json](../config/media-firmware.json) pins the source URL,
+size and digest. The COPR package contains a GPL downloader and metadata only;
+it contains no vendor firmware in either the RPM or SRPM. No license grant for
+redistributing bluecore.audio was located in the pinned BSP. Public availability
+of the vendor download does not establish redistribution rights.
+
+Install the Media packages and explicitly download the firmware on the board:
+
+```sh
+sudo dnf install bpi-m4-media
+sudo bpi-m4-fetch-media-firmware
+sudo bpi-m4-bootctl set-mode media
+```
+
+Then power off, disconnect power for at least five seconds and cold boot.
+The downloader fetches directly from the vendor over HTTPS, verifies the pinned
+size and SHA-256, and installs bluecore.audio and SHA256SUMS. Concurrent downloads
+are serialized; failed downloads leave any installed firmware unchanged.
+It neither starts firmware nor changes the boot mode. Firmware is an unmanaged
+local download and is not removed by uninstalling the downloader RPM. Server
+images do not fetch it. Media display and audio still require hardware testing.
 
 The vendor `.enc.A01`, `uInitrd`, `uEnv.txt` and U-Boot binary are not build
 inputs. The SD loader, kernel and initramfs are source-built here. Existing

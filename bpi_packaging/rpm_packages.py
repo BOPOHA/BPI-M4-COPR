@@ -224,6 +224,19 @@ def prepare_sd_boot():
         {'artifact_dir':'usr/lib/bpi-m4/sd-boot', 'boot_mode':'spi'}, version='2')
 
 
+def prepare_firmware():
+    paths = ('packaging/bpi-m4-media-firmware.spec',
+             'scripts/bpi-m4-fetch-media-firmware', 'config/media-firmware.json',
+             'docs/MEDIA-FIRMWARE.md', 'licenses/GPL-2.0.txt')
+    expected = identity({'firmware_included':False}, recipe_files(*paths))
+    work = fresh_workspace('firmware')
+    tree = work/'prepared/bpi-m4-media-firmware-inputs'
+    for relative in paths[1:]:
+        copy_file(ROOT/relative, tree, relative)
+    tar_tree(tree, work/'SOURCES/bpi-m4-media-firmware-inputs.tar.gz')
+    return srpm_build('firmware', work, 'bpi-m4-media-firmware.spec', expected)
+
+
 def prepare_checks():
     paths = ('Makefile', 'bpi_packaging', 'src/linux', 'src/initramfs', 'patches/linux',
              'packaging', 'scripts', 'tests', 'docs', 'licenses', 'config',
@@ -240,12 +253,12 @@ def prepare_checks():
 
 def main():
     p = argparse.ArgumentParser(description='Prepare a source RPM inside the COPR Git source worker')
-    p.add_argument('component', choices=['board', 'kernel', 'sd-boot', 'codecs', 'checks'])
+    p.add_argument('component', choices=['board', 'kernel', 'sd-boot', 'codecs', 'checks', 'firmware'])
     p.add_argument('--profile', choices=['server', 'media'], default='server')
     args = p.parse_args()
     {'board':prepare_board, 'kernel':lambda:prepare_kernel(args.profile),
      'sd-boot':prepare_sd_boot, 'codecs':prepare_codecs,
-     'checks':prepare_checks}[args.component]()
+     'checks':prepare_checks, 'firmware':prepare_firmware}[args.component]()
 
 
 if __name__ == '__main__':

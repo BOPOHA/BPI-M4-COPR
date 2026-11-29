@@ -7,5 +7,5 @@
   "source_revision": "25f5b88ec4ba34029f964693dc34028b26e6c67c",
   "purpose": "RTD1395 ACPU audio/video-output firmware; experimental media profile only",
   "signature": "No independently verified vendor signature; immutable source URL and SHA-256 pin",
-  "redistribution": "Local build/test authorized; binary remains outside Git pending redistribution review"
+  "redistribution": "Vendor binary is not redistributed; COPR ships only a downloader for explicit local use."
 }
