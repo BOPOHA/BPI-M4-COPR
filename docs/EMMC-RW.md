@@ -1,14 +1,13 @@
-# TODO: writable eMMC and an internal-eMMC OS root
+# Writable eMMC and an internal-eMMC OS root
 
-Status: hardware qualification in progress, 2026-11-29. R11 and r12 native
-kernel/devel builds and all 22 native regressions passed. Default-RO rejection
-and repeated reads passed. CID-bound scratch writes of 512 bytes, 1 KiB, 4 KiB
-and 16 MiB passed direct readback; scratch data survived shutdown and operator
-restart. Full-area MBR creation passed, but ext4 creation failed on r11 and r12.
-R12 diagnostics identify the first failure as CMD35 from erase-backed zeroing,
-which this host cannot perform. R13 disables those queue capabilities so the
-block layer uses ordinary writes. Its native builds and full-area filesystem
-qualification are pending. An eMMC OS boot is separate future work.
+Status: RW eMMC block storage deployed and reboot-qualified, 2026-11-29.
+Media r13 boots from the preserved SD root and automatically mounts the eMMC
+ext4 filesystem RW at `/mnt/emmc`. Default-RO rejection, scratch writes and
+scratch cold persistence, full-area MBR/ext4 creation, 32 MiB direct readback,
+repeated RW mounts, fsync, create/delete, clean fsck and reboot persistence
+passed. All 23 native regressions and both kernel/devel profiles passed.
+Cold filesystem persistence is the remaining hardware check. Booting an OS
+from eMMC is separate future work.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -45,17 +44,18 @@ A new `MMC_QUIRK_NO_MMC_CACHE` keeps the MMC core from enabling this host's
 volatile cache. Cache enable/flush switches, partition switches, reliable-write
 CMD23 flags, erase and permanent changes remain rejected. Bounded power-on,
 short and long power-off notifications are accepted, with busy polling left
-to the MMC core. Their physical shutdown behavior still needs qualification.
+to the MMC core. R13 clean reboot logs contain no power-off notification errors;
+physical filesystem persistence still needs qualification.
 
 `tests/test_emmc_rw.py` compiles the actual patched functions with
 `tests/emmc-rw-harness.c`. Its 120 scenarios cover both transfer directions,
 single/multiple blocks, CMD23/STOP, SG validation, identity and capacity
 mismatches, scratch boundaries, R1/CRC/DMA failures, programming state and
 timeouts, stale callbacks and frozen-host reuse. Local validation passes the
-clock guard and 21 of 22 Python tests. The existing RPM-hook test still reports
+clock guard and 22 of 23 Python tests. The existing RPM-hook test still reports
 temporary transaction-lock `Permission denied`, including outside the sandbox.
 R10 native builds 11406490/11406491 and regression build 11406489 passed; the
-native RPM-hook regression also passed. Media r12 is installed and selected;
+native RPM-hook regression also passed. Media r13 is installed and selected;
 the r10 failure below is historical.
 
 R11 source `73a79c8` is published. Regression build 11406594 passed all 22
@@ -154,7 +154,62 @@ Linux 7.3.5 fixtures, checks capability suppression and verifies that no erase
 hardware or alignment call occurs for this quirk. The complete patch stack
 applies without fuzz and all 19 imported driver receipt hashes match. The board
 helper now checks that both queue limits are zero before any filesystem work.
-Native r13 builds and standard ext4 initialization remain pending.
+Source `e466253` is published. Native regression build 11406912 passed all 23
+tests and the clock guard. Server/Media builds 11406913/11406914 passed
+kernel/module ABI, DTB/profile
+and matching devel external-module checks. All four ARM64 RPMs are published:
+Server `7.3.5-13.e62c236f385e.bpi_m4.fc45`, Media
+`7.3.5-13.a687672b495c.bpi_m4.fc45`. Media r13 is installed, selected and
+running; its RPM and boot bundle verify.
+
+## R13 hardware and persistent RW mount
+
+Default-RO boot `c2dd8398-adcf-45c9-98ae-613a2312634e` rejected a write and
+matched repeated first/last 16 MiB direct reads. Both unsupported queue limits
+were zero. Full-user boot `0fa0879b-c69b-4fed-8b2f-4f809314999f` successfully
+created the MBR and ext4, including explicit inode/journal initialization.
+Filesystem UUID is `422967ac-c273-4a96-88f3-317e4291cc3d`; PARTUUID is
+`ee4c2026-01`. Partition start/count are 2048/15267840 sectors, distinct from SD.
+
+A 32 MiB random file passed direct write/readback and a second RW mount/read.
+Fsync, create/read/delete, clean unmount and `e2fsck -fn` passed. Source/readback
+SHA256 is `40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
+Measured direct write/read rates were 0.48/2.2 MB/s. No driver request rejection,
+DMA fault, frozen-host, workqueue deprecation or eMMC I/O error was logged.
+Read-only EXT_CSD inspection after writes confirmed CACHE_CTRL=0 and user
+partition/512-byte sectors.
+
+The board's `/etc/fstab` now contains:
+
+```fstab
+UUID=422967ac-c273-4a96-88f3-317e4291cc3d /mnt/emmc ext4 defaults,nodiscard,nofail,x-systemd.device-timeout=5s 0 2
+```
+
+The mounted root directory belongs to `fedora`, whose create/read/delete test
+passed without privileges. `df -h` reports 7.1G total, 34M used and 6.7G available.
+The fstab check passed. Reboot `8b4333d2-5615-400f-8aca-824908ade351` automatically
+mounted `/mnt/emmc` RW; direct persistence reads across two further RW mounts
+matched the same 32 MiB hash, and fsck passed again. Prior shutdown and current
+boot logs contain no eMMC I/O or power-off notification errors. SD root stayed
+`/dev/mmcblk0p1` RW throughout; the r8 recovery bundle remains installed.
+
+Filesystem cold persistence after clean shutdown and physical power removal
+is pending. For future helper verification, stop `mnt-emmc.mount` first, run
+`bpi-m4-emmc-test fs-verify`, then start the mount again. The helper intentionally
+refuses an already mounted eMMC. Evidence and random source data live on SD in
+`/var/tmp/bpi-m4-emmc-rw`.
+
+To recover to the retained r8 bundle, using the authorized board-only exception:
+
+```sh
+sudo -n cp /var/tmp/bpi-m4-emmc-rw/r11-ro-policy.conf /etc/modprobe.d/bpi-m4-emmc-rw-test.conf
+sudo -n bpi-m4-bootctl set-default 7.3.5-bpi_m4_fc_p14_media.r8.047e87301fb7
+sudo -n systemctl reboot
+```
+
+The eMMC mount is optional (`nofail`); the SD root identity and SPI contents
+remain preserved. Suspend/resume, higher speeds and booting from eMMC have not
+been qualified.
 
 ## Development-board qualification commands
 
@@ -274,7 +329,8 @@ through the explicitly authorized board-only `sudo -n` exception.
 | `tests/check-emmc-clock.bash`, `tests/emmc-clock-harness.c` | Existing actual-function clock regression; retain it |
 
 The pristine imported driver has more than a read-only device flag. Patch71
-addresses the following write-path blockers; hardware qualification is pending:
+addresses the following original write-path blockers; r13 RW block storage
+hardware qualification is recorded above:
 
 - `em_allowed()` only accepts read data, CMD17/CMD18, bounded CMD23 and CMD12;
   CMD24/CMD25 writes are rejected. CMD6 permits only ERASE_GROUP_DEF=1 and

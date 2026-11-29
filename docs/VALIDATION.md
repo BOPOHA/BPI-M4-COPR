@@ -85,9 +85,8 @@ programming readiness, adds explicit full-user-area opt-in, and passes 104
 actual-driver harness executions. R11 regression build 11406594 passed all
 22 native tests and the clock guard; Server/Media builds 11406595/11406596
 passed kernel/module, DTB/profile and matching devel package checks. Both
-ARM64 kernel/devel pairs are published in COPR metadata. Media r11 is installed
-on SD, its RPM and boot bundle verify, and it is selected for the next boot
-with default-RO eMMC. R8 recovery remains installed. After an owner-confirmed
+ARM64 kernel/devel pairs are published in COPR metadata. Media r11 installed
+on SD and passed RPM and boot-bundle verification before the default-RO tests. R8 recovery remains installed. After an owner-confirmed
 power cycle, r11 default-RO rejection and repeated first/last reads passed.
 Scratch one-, two-, eight-block and 16 MiB random writes passed direct readback
 at 0.51 MB/s write and 2.2 MB/s read. The scratch hash persisted after
@@ -99,8 +98,17 @@ passed. Installed r12 passed default-RO checks, but ext4 initialization failed:
 the first rejection was CMD35 from erase-backed zeroing, after which core
 recovery cleared write qualification. R13 suppresses unsupported erase/trim/
 zeroing queue capabilities and passes the actual-driver and new actual-core
-capability tests locally. Native r13 builds and filesystem qualification are
-pending. Local Python checks
-pass 21/22; the existing host RPM-lock failure remains, while its native
+capability tests locally. Native r13 Server/Media builds 11406913/11406914
+passed module ABI, DTB/profile
+and matching devel checks; all four ARM64 RPMs are in COPR metadata. Installed
+Media r13 passed default-RO rejection/repeated reads and reports zero discard
+and write-zeroes limits. MBR/ext4 creation, 32 MiB direct random write/readback,
+two RW mounts, fsync, create/delete and clean fsck passed. `/mnt/emmc` is deployed
+by distinct UUID and mounted automatically RW after reboot. The same random
+hash persisted across two further direct-read/RW-mount cycles; fsck passed and
+shutdown/boot logs contain no eMMC faults. SD root remains RW and r8 recovery is
+retained. Cold filesystem persistence is pending. Native r13 regression build
+11406912 passed all 23 tests and the clock guard. Local Python checks pass
+22/23; the existing host RPM-lock failure remains, while its native
 counterpart passed. See
 [EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.

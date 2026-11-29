@@ -524,39 +524,147 @@
       "state": "succeeded",
       "submitted_on": 1795983441,
       "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795985490,
+      "id": 11406912,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-build-checks",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406912/bpi-m4-build-checks-1-1.da4363d87809.fc45.src.rpm",
+        "version": "1-1.da4363d87809.fc45"
+      },
+      "started_on": 1795985428,
+      "state": "succeeded",
+      "submitted_on": 1795985361,
+      "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795986052,
+      "id": 11406913,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-kernel",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406913/bpi-m4-kernel-7.3.5-13.e62c236f385e.bpi_m4.fc45.src.rpm",
+        "version": "7.3.5-13.e62c236f385e.bpi_m4.fc45"
+      },
+      "started_on": 1795985449,
+      "state": "succeeded",
+      "submitted_on": 1795985365,
+      "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795986064,
+      "id": 11406914,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-kernel-media",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11406914/bpi-m4-kernel-media-7.3.5-13.a687672b495c.bpi_m4.fc45.src.rpm",
+        "version": "7.3.5-13.a687672b495c.bpi_m4.fc45"
+      },
+      "started_on": 1795985469,
+      "state": "succeeded",
+      "submitted_on": 1795985369,
+      "submitter": "vorona"
     }
   ],
   "emmc_rw": {
-    "actual_driver_harness_executions": 104,
+    "actual_driver_harness_executions": 120,
     "cache_enabled": false,
     "candidate_actual_driver_harness_executions": 120,
+    "candidate_artifacts": [
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-7.3.5-13.e62c236f385e.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel",
+        "release": "13.e62c236f385e.bpi_m4.fc45",
+        "sha256": "28ac46e5407c028f833f921570c0521f5e6eb83a3612ddfab4c57f4b6e1b1502",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-devel-7.3.5-13.e62c236f385e.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-devel",
+        "release": "13.e62c236f385e.bpi_m4.fc45",
+        "sha256": "d1365b2f079ed81c8a1dbf4f198bbe68e1d63895b83a4c41a2cd3535e3702eec",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-media-7.3.5-13.a687672b495c.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-media",
+        "release": "13.a687672b495c.bpi_m4.fc45",
+        "sha256": "4cd87a37099e1b5359000e02dbedc500b44a5ec9de24dcccdae30561ee287a85",
+        "version": "7.3.5"
+      },
+      {
+        "arch": "aarch64",
+        "location": "Packages/b/bpi-m4-kernel-media-devel-7.3.5-13.a687672b495c.bpi_m4.fc45.aarch64.rpm",
+        "name": "bpi-m4-kernel-media-devel",
+        "release": "13.a687672b495c.bpi_m4.fc45",
+        "sha256": "944121e5a0a3d79022e887f54ed52e73d1eb3408f9f1bd45e94194b28b9e14cb",
+        "version": "7.3.5"
+      }
+    ],
+    "candidate_boot_bundle_verification": "passed",
     "candidate_core_capability_test": "passed",
-    "candidate_hardware_tested": false,
+    "candidate_hardware_tested": true,
+    "candidate_implementation_commit": "e466253",
+    "candidate_installed_rpm": "bpi-m4-kernel-media-7.3.5-13.a687672b495c.bpi_m4.fc45.aarch64",
+    "candidate_kernel_devel_checks": "passed",
     "candidate_kernel_revision": 13,
-    "candidate_native_builds": "pending",
+    "candidate_media_build": 11406914,
+    "candidate_native_builds": "succeeded",
+    "candidate_native_tests_passed": 23,
     "candidate_patch": "patches/linux/63-emmc-no-erase-queues.patch",
+    "candidate_regression_build": 11406912,
+    "candidate_regression_result": "succeeded",
+    "candidate_rpm_verification": "passed",
+    "candidate_selected_release": "7.3.5-bpi_m4_fc_p14_media.r13.a687672b495c",
+    "candidate_server_build": 11406913,
     "clock_guard": "passed",
     "date": "2026-11-29",
     "default_readonly": true,
     "emmc_root_boot_tested": false,
-    "full_user_area_passed": false,
+    "full_user_area_passed": true,
     "full_user_area_tested": true,
-    "hardware_boot_id": "28754117-4dd1-4d47-ae2d-6b5bafd1723c",
+    "hardware_boot_id": "8b4333d2-5615-400f-8aca-824908ade351",
     "hardware_default_ro_tested": true,
-    "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r12.3c016c0f4f61",
+    "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r13.a687672b495c",
     "hardware_writes_passed": true,
     "hardware_writes_tested": true,
-    "implementation_commit": "73a79c8",
-    "installed_rpm": "bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64",
-    "kernel_revision": 11,
+    "implementation_commit": "e466253",
+    "installed_rpm": "bpi-m4-kernel-media-7.3.5-13.a687672b495c.bpi_m4.fc45.aarch64",
+    "kernel_revision": 13,
     "local_suite": {
       "failure": "Existing RPM-hook regression: temporary transaction lock Permission denied, also outside sandbox",
-      "passed": 21,
-      "total": 22
+      "passed": 22,
+      "total": 23
     },
-    "media_build": 11406596,
+    "media_build": 11406914,
     "native_builds": "succeeded",
-    "native_tests_passed": 22,
+    "native_tests_passed": 23,
     "patch": "patches/linux/60-emmc-bounded-write.patch",
     "physical_reset_confirmed": true,
     "r10_first_write": {
@@ -736,6 +844,54 @@
       "state": "succeeded",
       "tests_passed": 22
     },
+    "r13_default_ro": {
+      "boot_id": "c2dd8398-adcf-45c9-98ae-613a2312634e",
+      "discard_max_bytes": 0,
+      "first_last_mib": 16,
+      "first_sha256": "6c847cfa243bc840619547c79b5ac1b77fea9c2dcbdc25932eb0585556f1be87",
+      "kernel_io_errors": false,
+      "last_sha256": "080acf35a507ac9849cfcba47dc2ad83e01b75663a516279c8b9d243b719643e",
+      "repeated_reads": 2,
+      "sd_root_rw": true,
+      "write_rejected": true,
+      "write_zeroes_max_bytes": 0
+    },
+    "r13_full_area": {
+      "auto_mount_after_reboot": "passed",
+      "boot_id": "0fa0879b-c69b-4fed-8b2f-4f809314999f",
+      "cache_control": 0,
+      "cold_persistence_tested": false,
+      "create_delete_passed": true,
+      "direct_random_bytes": 33554432,
+      "direct_sha256": "40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702",
+      "discard_max_bytes": 0,
+      "e2fsck": "passed_clean",
+      "filesystem_available_human": "6.7G",
+      "filesystem_total_human": "7.1G",
+      "filesystem_uuid": "422967ac-c273-4a96-88f3-317e4291cc3d",
+      "fstab_verification": "passed",
+      "fsync_passed": true,
+      "kernel_io_errors": false,
+      "mbr_created": true,
+      "ordinary_user_write_passed": true,
+      "partition_sectors": 15267840,
+      "partition_start": 2048,
+      "partuuid": "ee4c2026-01",
+      "persistent_mount": "/mnt/emmc",
+      "policy": "full_user_write=1; exact CID and capacity; scratch parameters zero",
+      "read_bytes_per_second": 2200000,
+      "reboot_boot_id": "8b4333d2-5615-400f-8aca-824908ade351",
+      "reboot_e2fsck": "passed_clean",
+      "reboot_persistence": "passed",
+      "reboot_rw_mounts_passed": 2,
+      "reboot_verify_sha256": "40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702",
+      "result": "passed",
+      "rw_mounts_passed": 2,
+      "sd_root_rw": true,
+      "shutdown_boot_kernel_errors": false,
+      "write_bytes_per_second": 483000,
+      "write_zeroes_max_bytes": 0
+    },
     "r8_baseline_ro": {
       "first_last_mib": 16,
       "first_sha256": "9556b2e678558756a7121ce5eb2363418a4e70fa116fbf3b78cecdd3da86296f",
@@ -756,10 +912,10 @@
       "proc_swaps_available": false,
       "root": "/dev/mmcblk0p1 ext4 rw,noatime"
     },
-    "regression_build": 11406594,
+    "regression_build": 11406912,
     "sector_zero_writable": true,
-    "server_build": 11406595,
-    "state": "r13_erase_capability_fix_native_build_pending"
+    "server_build": 11406913,
+    "state": "r13_rw_ext4_deployed_reboot_passed_cold_persistence_pending"
   },
   "firmware_downloader": {
     "build_id": 11405703,
