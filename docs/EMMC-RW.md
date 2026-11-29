@@ -4,8 +4,11 @@ Status: hardware qualification in progress, 2026-11-29. Both r11 native kernel
 builds and all 22 native regressions passed. The owner confirmed a physical
 power cycle; Media r11 booted from SD and passed default-RO rejection and read
 checks. CID-bound scratch writes of 512 bytes, 1 KiB, 4 KiB and 16 MiB all passed
-direct readback. A clean shutdown was requested for cold-persistence checking.
-Full-user-area filesystem qualification and an eMMC OS boot remain pending.
+direct readback. Scratch data survived shutdown and the operator restart. Full-area MBR
+creation passed, but ext4 creation returned EIO while metadata writes were
+rejected. R12 handles the advisory metadata flag and passes 120 local scenarios;
+its native builds and filesystem qualification remain pending. An eMMC OS boot
+is separate future work.
 Start here with a fresh context. This plan belongs to BPI-M4-COPR, which owns
 the Linux driver, kernel RPMs and early root mounting. SPI installation and
 rollback are a separate task in [BPI-M4-SPI](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/SPI-UPDATE.md).
@@ -88,8 +91,32 @@ writes passed direct readback, followed by a 16 MiB random transfer covering
 sectors 32768 through 65535. Its source and direct readback both hash to
 `50dbb650f7e951c19897a47de3125831e2e6a33ef19ff1ad87072a2e5c7aec6b`.
 The measured bulk write/read rates were 0.51/2.2 MB/s. No test operation returned
-an I/O error. The board was then told to shut down cleanly; owner power cycling
-and cold scratch persistence are pending before full-user-area formatting.
+an I/O error. The board was then told to shut down cleanly; the operator restarted it, and boot
+`1e772d5b-c400-4910-a381-0e21002d7c42` read back the same 16 MiB hash.
+The saved scratch kernel log contains no I/O failures; it does report the
+deprecated `system_wq` API for the programming poll, corrected in r12.
+
+## R12 metadata-write follow-up
+
+Full-area r11 boot `5c1c87c6-61b6-434c-9cfb-171318ac471b` enabled
+`full_user_write=1`, with both scratch parameters zero. Sfdisk successfully
+created MBR disk ID `ee4c2026` and a Linux partition at sector 2048 for
+15,267,840 sectors. Ext4 initialization then returned EIO while closing the
+filesystem, with many failed metadata writes. There was no driver DMA-fault or
+frozen-host report; SD root remained RW. The partial filesystem is not qualified.
+
+Linux 7.3.5 `mmc_blk_data_prep()` adds `MMC_DATA_DAT_TAG` to metadata writes
+based on the card's tag unit size, even without host CMD23 support. R11's strict
+`MMC_DATA_WRITE` comparisons reject that combination. Patch73,
+`62-emmc-metadata-writes.patch`, accepts this advisory flag for ordinary writes
+and uses one direction helper for validation, bounce copying and completion.
+It does not issue tag/CQE/reliable-write commands; protocol CMD23 tag bits and
+all other extra data flags remain rejected. Request rejections now include
+ratelimited command/flag diagnostics. It also replaces deprecated `system_wq`
+with the equivalent `system_percpu_wq` for timeout and programming callbacks.
+The actual-function harness passes 120 scenarios, including metadata hints,
+wrong directions, bounds, copy failure and forbidden CQE/reliable flags.
+Native builds and a repeated ext4 test are pending.
 
 ## Development-board qualification commands
 

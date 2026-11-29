@@ -90,8 +90,11 @@ on SD, its RPM and boot bundle verify, and it is selected for the next boot
 with default-RO eMMC. R8 recovery remains installed. After an owner-confirmed
 power cycle, r11 default-RO rejection and repeated first/last reads passed.
 Scratch one-, two-, eight-block and 16 MiB random writes passed direct readback
-at 0.51 MB/s write and 2.2 MB/s read. Cold scratch persistence and full-user-area
-ext4 qualification are pending after a requested clean shutdown. Local Python checks
+at 0.51 MB/s write and 2.2 MB/s read. The scratch hash persisted after
+shutdown/operator restart. Full-area MBR creation passed, but ext4 metadata
+writes returned EIO without a driver DMA-fault/frozen-host report; SD stayed RW.
+R12 handles the advisory MMC metadata flag and passes 120 local driver
+scenarios; native builds and filesystem qualification are pending. Local Python checks
 pass 21/22; the existing host RPM-lock failure remains, while its native
 counterpart passed. See
 [EMMC-RW.md](EMMC-RW.md) for evidence and qualification status.

@@ -466,7 +466,7 @@
   "emmc_rw": {
     "actual_driver_harness_executions": 92,
     "cache_enabled": false,
-    "candidate_actual_driver_harness_executions": 104,
+    "candidate_actual_driver_harness_executions": 120,
     "candidate_artifacts": [
       {
         "arch": "aarch64",
@@ -502,17 +502,17 @@
       }
     ],
     "candidate_boot_bundle_verification": "passed",
-    "candidate_hardware_tested": true,
+    "candidate_hardware_tested": false,
     "candidate_implementation_commit": "73a79c8",
     "candidate_install_removals": 0,
     "candidate_installed_rpm": "bpi-m4-kernel-media-7.3.5-11.a0e0c0fc5014.bpi_m4.fc45.aarch64",
     "candidate_kernel_devel_checks": "passed",
-    "candidate_kernel_revision": 11,
+    "candidate_kernel_revision": 12,
     "candidate_media_build": 11406596,
-    "candidate_native_builds": "succeeded",
+    "candidate_native_builds": "not_submitted",
     "candidate_native_tests_passed": 22,
     "candidate_next_boot_policy": "default_readonly",
-    "candidate_patch": "patches/linux/61-emmc-write-completion.patch",
+    "candidate_patch": "patches/linux/62-emmc-metadata-writes.patch",
     "candidate_regression_build": 11406594,
     "candidate_regression_result": "succeeded",
     "candidate_rpm_verification": "passed",
@@ -522,7 +522,8 @@
     "date": "2026-11-29",
     "default_readonly": true,
     "emmc_root_boot_tested": false,
-    "full_user_area_tested": false,
+    "full_user_area_passed": false,
+    "full_user_area_tested": true,
     "hardware_boot_id": "a525e8d9-e8ea-4cd8-964d-9f5796654d97",
     "hardware_default_ro_tested": true,
     "hardware_kernel": "7.3.5-bpi_m4_fc_p14_media.r11.a0e0c0fc5014",
@@ -561,10 +562,27 @@
       "sd_root_rw": true,
       "write_rejected": true
     },
+    "r11_fs_attempt": {
+      "attempted_filesystem_uuid": "bf960aab-9302-47c9-a279-aba379d5949f",
+      "boot_id": "5c1c87c6-61b6-434c-9cfb-171318ac471b",
+      "diagnosis": "Likely MMC_DATA_DAT_TAG advisory metadata flag rejected by strict write validation; native/hardware fix qualification pending",
+      "driver_dma_fault_logged": false,
+      "driver_frozen_logged": false,
+      "mbr_created": true,
+      "mkfs_result": "EIO_during_final_superblock_writes",
+      "partition_sectors": 15267840,
+      "partition_start": 2048,
+      "partuuid": "ee4c2026-01",
+      "sd_root_rw": true
+    },
     "r11_scratch": {
       "boot_id": "0cbe34e2-e1d4-4b2b-a7dd-9f32cd434f7e",
       "clean_poweroff_requested": true,
-      "cold_persistence_tested": false,
+      "cold_persistence_tested": true,
+      "cold_verify_boot_id": "1e772d5b-c400-4910-a381-0e21002d7c42",
+      "cold_verify_sha256": "50dbb650f7e951c19897a47de3125831e2e6a33ef19ff1ad87072a2e5c7aec6b",
+      "kernel_io_errors": false,
+      "observed_warning": "em_program_poll enqueued on deprecated system_wq",
       "random_16mib_result": "passed",
       "read_bytes_per_second": 2200000,
       "sd_root_rw": true,
@@ -601,7 +619,7 @@
     "regression_build": 11406489,
     "sector_zero_writable": false,
     "server_build": 11406490,
-    "state": "r11_scratch_passed_cold_persistence_pending"
+    "state": "r11_ext4_metadata_rejected_r12_candidate"
   },
   "firmware_downloader": {
     "build_id": 11405703,

@@ -16,7 +16,7 @@ class EmmcWriteTests(unittest.TestCase):
             driver.parent.mkdir(parents=True)
             driver.write_bytes((ROOT / 'src/linux/peripherals/drivers/drivers/mmc/host/emmc-rtd129x.c').read_bytes())
             for name in ('50-emmc-clock-handoff.patch', '60-emmc-bounded-write.patch',
-                         '61-emmc-write-completion.patch'):
+                         '61-emmc-write-completion.patch', '62-emmc-metadata-writes.patch'):
                 patch = (ROOT / 'patches/linux' / name).read_text()
                 # Only the controller file is needed for this harness. The core
                 # cache quirk is applied and compiled by both native RPM builds.
@@ -27,7 +27,7 @@ class EmmcWriteTests(unittest.TestCase):
             registers = source[source.index('/* DesignWare core */'):source.index('static bool activate;')]
             (work / 'emmc-rw-registers.h').write_text(registers)
             functions = ['em_write_identity', 'em_write_card', 'em_qualify_ext_csd',
-                         'em_data_valid', 'em_response_is_r1', 'em_allowed',
+                         'em_write_data', 'em_data_valid', 'em_response_is_r1', 'em_allowed',
                          'em_release_dma', 'em_read', 'em_write', 'em_reset',
                          'em_prepare_data', 'em_start_cmd', 'em_read_resp', 'em_finish',
                          'em_unlock_and_report', 'em_end_data', 'em_wait_dma', 'em_r1_error',
@@ -44,6 +44,6 @@ class EmmcWriteTests(unittest.TestCase):
             subprocess.run(['gcc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                             '-I', str(work), str(ROOT / 'tests/emmc-rw-harness.c'),
                             '-o', str(executable)], check=True)
-            for scenario in range(104):
+            for scenario in range(120):
                 with self.subTest(scenario=scenario):
                     subprocess.run([str(executable), str(scenario)], check=True)

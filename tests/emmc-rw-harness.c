@@ -22,6 +22,11 @@ typedef int spinlock_t;
 #define cpu_to_le32(v) (v)
 #define MMC_DATA_WRITE 256
 #define MMC_DATA_READ 512
+#define MMC_DATA_DAT_TAG BIT(13)
+#define MMC_DATA_REL_WR BIT(12)
+#define MMC_DATA_QBR BIT(10)
+#define MMC_DATA_PRIO BIT(11)
+#define MMC_DATA_FORCED_PRG BIT(14)
 #define MMC_RSP_PRESENT 1
 #define MMC_RSP_136 2
 #define MMC_RSP_CRC 4
@@ -95,6 +100,7 @@ struct mmc_host { struct mmc_card *card; void *priv; };
 #define spin_unlock_irqrestore(lock,flags) ((void)(lock),(void)(flags))
 #define dev_dbg(...) ((void)0)
 #define dev_err(...) ((void)0)
+#define dev_warn_ratelimited(...) do { } while (0)
 #define dev_warn(...) ((void)0)
 #define dmb(x) ((void)0)
 #define dma_rmb() ((void)0)
@@ -104,7 +110,7 @@ static unsigned long jiffies;
 #define msecs_to_jiffies(n) (n)
 #define time_before(a,b) ((long)((a)-(b)) < 0)
 #define time_after_eq(a,b) (!time_before(a,b))
-static void *system_wq;
+static void *system_percpu_wq;
 static bool write_enable = true;
 static bool full_user_write;
 static char *scratch_cid = "150100384754463452067cbd8cc79813";
@@ -359,6 +365,22 @@ int main(int argc, char **argv)
     case 101: full_user_write=true; scratch_start=scratch_sectors=0; write_enable=false; reject=true; break;
     case 102: full_user_write=true; scratch_start=scratch_sectors=0; user_sectors=0; reject=true; break;
     case 103: full_user_write=true; scratch_start=scratch_sectors=0; card.ext_csd.cache_ctrl=1; reject=true; break;
+    case 104: data.flags|=MMC_DATA_DAT_TAG; full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=2048; break;
+    case 105: data.flags|=MMC_DATA_DAT_TAG; cmd.opcode=24; data.blocks=1; sg[0].length=512; mrq.stop=data.stop=NULL; break;
+    case 106: data.flags=MMC_DATA_READ|MMC_DATA_DAT_TAG; cmd.opcode=18; reject=true; break;
+    case 107: data.flags|=MMC_DATA_REL_WR; reject=true; break;
+    case 108: data.flags|=MMC_DATA_DAT_TAG|MMC_DATA_REL_WR; reject=true; break;
+    case 109: data.flags|=MMC_DATA_DAT_TAG; sbc.arg|=BIT(29); mrq.sbc=&sbc; reject=true; break;
+    case 110: data.flags|=MMC_DATA_DAT_TAG; copy_fault=true; reject=true; break;
+    case 111: data.flags|=MMC_DATA_DAT_TAG; full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=user_sectors-7; reject=true; break;
+    case 112: data.flags|=MMC_DATA_DAT_TAG; card.raw_cid[0]++; reject=true; break;
+    case 113: data.flags|=MMC_DATA_DAT_TAG; card.ext_csd.cache_ctrl=1; reject=true; break;
+    case 114: data.flags|=MMC_DATA_DAT_TAG; full_user_write=true; scratch_start=scratch_sectors=0; cmd.arg=user_sectors-8; break;
+    case 115: data.flags|=MMC_DATA_QBR; reject=true; break;
+    case 116: data.flags|=MMC_DATA_PRIO; reject=true; break;
+    case 117: data.flags|=MMC_DATA_FORCED_PRG; reject=true; break;
+    case 118: data.flags|=MMC_DATA_DAT_TAG; cmd.opcode=17; reject=true; break;
+    case 119: data.flags|=MMC_DATA_DAT_TAG; mrq.sbc=&sbc; break;
     default: abort();
     }
 
@@ -367,7 +389,7 @@ int main(int argc, char **argv)
     assert(data.bytes_xfered==0);
     if (reject) {
         assert(cmd.error && data.error && report_count==1 && !command_count);
-        if (scenario!=23 && scenario!=24 && scenario!=35) assert(!hardware_writes);
+        if (scenario!=23 && scenario!=24 && scenario!=35 && scenario!=110) assert(!hardware_writes);
         if (scenario!=32) assert(!h.failed && !h.dma_active);
         return 0;
     }

@@ -1,0 +1,92 @@
+--- a/drivers/mmc/host/emmc-rtd129x.c
++++ b/drivers/mmc/host/emmc-rtd129x.c
+@@ -275,13 +275,22 @@
+ 		mmc_card_set_readonly(card);
+ }
+ 
++/* MMC block metadata carries DAT_TAG even when CMD23 is unavailable.
++ * It is an advisory placement hint; this legacy host emits ordinary writes.
++ * Reliable/CQE/forced-programming flags and CMD23 tag bits stay forbidden.
++ */
++static bool em_write_data(struct mmc_data *data)
++{
++	return (data->flags & ~MMC_DATA_DAT_TAG) == MMC_DATA_WRITE;
++}
++
+ static bool em_data_valid(struct mmc_data *data)
+ {
+ 	struct scatterlist *sg;
+ 	u64 bytes = 0;
+ 	int i;
+ 
+-	if ((data->flags != MMC_DATA_READ && data->flags != MMC_DATA_WRITE) ||
++	if ((data->flags != MMC_DATA_READ && !em_write_data(data)) ||
+ 	    data->blksz != 512 || !data->blocks || data->blocks > PAGE_SIZE / 512 ||
+ 	    !data->sg || !data->sg_len)
+ 		return false;
+@@ -319,7 +328,7 @@
+ 	if (write) {
+ 		u64 sector = mrq->cmd->arg;
+ 
+-		if (!d || d->flags != MMC_DATA_WRITE || !em_write_card(h) ||
++		if (!d || !em_write_data(d) || !em_write_card(h) ||
+ 		    (op == MMC_WRITE_BLOCK && d->blocks != 1))
+ 			return false;
+ 		if (full_user_write)
+@@ -475,7 +484,7 @@
+ 	if (!em_data_valid(data))
+ 		return -EINVAL;
+ 	len = data->blksz * data->blocks;
+-	if (data->flags == MMC_DATA_WRITE) {
++	if (em_write_data(data)) {
+ 		if (sg_copy_to_buffer(data->sg, data->sg_len, h->bounce, len) != len)
+ 			return -EFAULT;
+ 	} else {
+@@ -580,7 +589,7 @@
+ 	h->deadline = state == ST_BUSY ? h->program_deadline : jiffies + delay;
+ 	if (state == ST_BUSY)
+ 		delay = time_before(jiffies, h->deadline) ? h->deadline - jiffies : 1;
+-	mod_delayed_work(system_wq, &h->timeout, delay);
++	mod_delayed_work(system_percpu_wq, &h->timeout, delay);
+ }
+ 
+ static void em_read_resp(struct em_host *h, struct mmc_command *cmd)
+@@ -668,7 +677,7 @@
+ static int em_wait_dma(struct em_host *h, struct mmc_data *data)
+ {
+ 	u32 total = data->blksz * data->blocks, isr;
+-	bool write = data->flags == MMC_DATA_WRITE;
++	bool write = em_write_data(data);
+ 	int ret;
+ 
+ 	ret = read_poll_timeout_atomic(readl, isr, em_read(h, EM_TBBCNT) == total &&
+@@ -803,7 +812,7 @@
+ 		}
+ 		em_write(h, EM_INTMASK, 0);
+ 		h->program_pending = true;
+-		mod_delayed_work(system_wq, &h->program_poll, msecs_to_jiffies(1));
++		mod_delayed_work(system_percpu_wq, &h->program_poll, msecs_to_jiffies(1));
+ 		return;
+ 	case ST_STOP:
+ 		if (timeout || (rint & INT_CMD_ERR))
+@@ -856,7 +865,7 @@
+ 
+ 	spin_lock_irqsave(&h->lock, flags);
+ 	if (h->mrq && time_before(jiffies, h->deadline)) {
+-		mod_delayed_work(system_wq, &h->timeout, h->deadline - jiffies);
++		mod_delayed_work(system_percpu_wq, &h->timeout, h->deadline - jiffies);
+ 	} else if (h->mrq) {
+ 		dev_err(h->dev, "CMD%u timed out: RINTSTS %08x STATUS %08x IDSTS %08x\n",
+ 			h->cmd->opcode, em_read(h, EM_RINTSTS),
+@@ -890,6 +899,11 @@
+   mrq->data->bytes_xfered = 0;
+  if (h->failed || !em_allowed(h, mrq)) {
+   int error = h->failed ? -EIO : -EROFS;
++  dev_warn_ratelimited(h->dev,
++   "request rejected: CMD%u sector %u flags %08x blocks %u SBC %08x failed %u qualified %u\n",
++   mrq->cmd->opcode, mrq->cmd->arg, mrq->data ? mrq->data->flags : 0,
++   mrq->data ? mrq->data->blocks : 0, mrq->sbc ? mrq->sbc->arg : 0,
++   h->failed, h->write_qualified);
+   /* MMC core treats unsupported optional cache/HPI switches as EBADMSG. */
+   if (!h->failed && mrq->cmd->opcode == MMC_SWITCH &&
+       ((mrq->cmd->arg >> 16) & 255) != EXT_CSD_PART_CONFIG)
