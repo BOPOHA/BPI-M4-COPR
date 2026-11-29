@@ -167,6 +167,48 @@
       "state": "succeeded",
       "submitted_on": 1795955253,
       "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795956685,
+      "id": 11405746,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-board-support",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11405746/bpi-m4-board-support-2-3.0d193ff157a0.bpi_m4.fc45.src.rpm",
+        "version": "2-3.0d193ff157a0.bpi_m4.fc45"
+      },
+      "started_on": 1795956629,
+      "state": "succeeded",
+      "submitted_on": 1795956559,
+      "submitter": "vorona"
+    },
+    {
+      "chroots": [
+        "fedora-45-aarch64"
+      ],
+      "ended_on": 1795956714,
+      "id": 11405747,
+      "is_background": false,
+      "ownername": "vorona",
+      "project_dirname": "bpi-m4",
+      "projectname": "bpi-m4",
+      "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4",
+      "source_package": {
+        "name": "bpi-m4-sd-boot",
+        "url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/srpm-builds/11405747/bpi-m4-sd-boot-2-3.5b72d557059e.bpi_m4.fc45.src.rpm",
+        "version": "2-3.5b72d557059e.bpi_m4.fc45"
+      },
+      "started_on": 1795956649,
+      "state": "succeeded",
+      "submitted_on": 1795956560,
+      "submitter": "vorona"
     }
   ],
   "firmware_downloader": {
@@ -185,6 +227,14 @@
   "historical_fc_changed": false,
   "image_lock_changed": false,
   "kernel_implementation_commit": "38dd56a",
+  "minimal_media": {
+    "board_build": 11405746,
+    "boot_support_build": 11405747,
+    "boot_update_tests_passed": 9,
+    "hardware_media_tested": false,
+    "mode_selector": "Bash; atomic extlinux selection",
+    "runtime_dependency": "bpi-m4-kernel-mode(media)"
+  },
   "packaging_commit": "eda7503",
   "regressions": {
     "emmc_clock_guard": "passed",

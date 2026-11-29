@@ -12,6 +12,8 @@ The following COPR Git pull builds passed on fedora-45-aarch64:
 | Board support | 11401219 |
 | Exact r7 devel external-module check | 11400987 |
 | Explicit firmware downloader (no vendor blob) | 11405703 |
+| Minimal Media metapackage and board support | 11405746 |
+| Kernel-only Media selection / SD boot | 11405747 |
 
 The suite passed 20 Python regressions and the compiled eMMC clock guard.
 Both kernels passed ABI, DTB and native module smoke checks. The signed Server
@@ -28,3 +30,8 @@ The eMMC clock guard passed. No laptop kernel build or hardware write was perfor
 [Historical kernel lifecycle evidence](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d/docs/hardware/spi-cpu-flash-2026-11-26.md)
 and [eMMC clock investigation](https://github.com/BOPOHA/BPI-M4-fc/blob/ab5375ceb78cdb83a8fc3d87257f866a81a5d35d/docs/hardware/emmc-clock-2026-11-27.md)
 remain in the frozen fc repository.
+
+The minimal Media RPM requires only bpi-m4-kernel-mode(media). Nine boot-update
+tests passed with player/firmware requirements removed from mode selection.
+Both updated RPMs are present in repository metadata. Media hardware testing
+remains pending; HDMI activation still needs an explicit firmware download.
