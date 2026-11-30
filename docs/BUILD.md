@@ -57,6 +57,9 @@ The resulting source RPM contains the selected profile.
 | `packaging/kernel-update-release` | Numeric kernel package revision. |
 
 Verify signatures and hashes before changing locks.
+For Fedora RPMs, use a fixed signed Koji path when an update mirror removes a file.
+Use `data/signed/KEYID/ARCH/FILENAME`. Keep the pinned hash and signer unchanged
+when only the download URL changes.
 Keep source notices and imported file manifests.
 Increment `kernel-update-release` for each changed kernel release recipe.
 Increment the SPEC `Release` for other package changes, including documentation.

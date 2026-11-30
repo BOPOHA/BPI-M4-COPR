@@ -168,7 +168,7 @@
       "sha256": "c760cb0497604468aff8e43773a342772733643afa5ab31fbfe3df6dbb4e0e3e",
       "signature": "systemd-libs-262.1-1.fc45.aarch64.rpm: digests signatures OK",
       "signer": "4F50A6114CD5C6976A7F1179655A4B02F577861E",
-      "url": "https://dl.fedoraproject.org/pub/fedora/linux/updates/45/Everything/aarch64/Packages/s/systemd-libs-262.1-1.fc45.aarch64.rpm"
+      "url": "https://kojipkgs.fedoraproject.org/packages/systemd/262.1/1.fc45/data/signed/f577861e/aarch64/systemd-libs-262.1-1.fc45.aarch64.rpm"
     },
     {
       "arch": "aarch64",
