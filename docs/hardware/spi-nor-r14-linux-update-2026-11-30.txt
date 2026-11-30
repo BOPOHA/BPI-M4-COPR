@@ -1,5 +1,5 @@
 # User-performed Linux update; public metadata only, no flash contents.
-# Report retrieved after apply, before physical power cycle.
+# Apply report and subsequent user-performed UART/power-cycle qualification.
 kernel=7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892
 boot_id=896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb
 firmware=bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64
@@ -36,5 +36,40 @@ emmc=/dev/mmcblk1p1 ext4 rw,relatime
 emmc_persist_sha256=40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702
 ethernet_ssh=PASS
 reboot_performed_by_apply=no
-new_loader_cold_boot=PENDING
+new_loader_cold_boot=PASS_MEDIA_R14_2GIB
 physical_fault_and_rollback_qualification=PENDING
+
+# Subsequent manual post-cold-boot read-only check and UART evidence.
+post_cold_boot_id=50524310-4a79-4c65-aaa6-961d768657e2
+post_cold_boot_kernel=7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892
+post_cold_boot_capture_bytes_each=16777216
+post_cold_boot_capture_1_sha256=4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8
+post_cold_boot_capture_2_sha256=4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8
+post_cold_boot_capture_1_seconds=21.2762
+post_cold_boot_capture_2_seconds=22.7023
+POST_COLD_BOOT_TARGET_MATCH=PASS bytes_each=16777216
+post_cold_boot_permissions=600 user=root group=root
+post_cold_boot_cpus=0-3
+post_cold_boot_sd_root=/dev/mmcblk0p1 ext4 rw,noatime
+post_cold_boot_emmc=/dev/mmcblk1p1 ext4 rw,relatime
+post_cold_boot_emmc_persist_sha256=40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702
+post_cold_boot_ethernet_ssh=PASS
+post_cold_boot_rpm_verify=PASS
+post_cold_boot_profile=media
+post_cold_boot_cpu_entry=EL2
+post_cold_boot_media_reservations=present
+post_cold_boot_wireless=unqualified_missing_firmware
+post_cold_boot_hdmi_audio=not_retested
+server_cold_boot_with_current_loader=PENDING
+one_gib_hardware=PENDING
+
+# User-provided UART excerpt; post-boot check independently verifies Linux.
+U-Boot 2027.01-rc3 (Nov 30 2026 - 01:43:28 +0000) BOPOHA/BPI-M4-SPI 93a920c2ec8f (COPR vorona/bpi-m4)
+Model: Banana Pi M4 modern SPI loader
+Board: Banana Pi M4 SPI, retained vendor DDR/FSBL
+DRAM:  2 GiB
+MMC:   RTD1395 read-only SD: 0
+Loading Environment from nowhere... OK
+BPI_M4_SPI_BOOT: extlinux on mmc 0:1, root=PARTUUID=dfe5c4b2-01
+Retrieving file: /boot/bpi-m4/7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892/Image
+Retrieving file: /boot/bpi-m4/7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892/initramfs.img

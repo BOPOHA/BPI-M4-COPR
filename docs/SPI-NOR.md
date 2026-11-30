@@ -4,8 +4,9 @@ The RTD1395 SFC implementation targets Linux 7.3.5 and both normal Server and
 Media COPR kernel RPMs, starting with r14. Native builds, read-only NOR captures
 and one user-performed Linux firmware update with complete target readback
 passed. The board exposes a complete 16 MiB Winbond NOR character device with
-4 KiB erase geometry. Cold boot of this update, physical fault handling and
-rollback remain pending. The pre-deployment r13 board had no MTD.
+4 KiB erase geometry. UART-observed cold boot into Media r14 and two complete
+post-boot target captures also passed. Physical fault handling and rollback
+remain pending. The pre-deployment r13 board had no MTD.
 
 ## Pinned BSP audit
 
@@ -226,12 +227,27 @@ The [metadata-only apply record](hardware/spi-nor-r14-linux-update-2026-11-30.tx
 contains no flash contents. Immediately after apply, unprivileged inspection
 confirmed four CPUs, SD root and eMMC RW, Ethernet/SSH, unchanged root:root 0600
 MTD permissions, and the unchanged eMMC persistence hash recorded above. No
-reboot was performed by the update. The new loader's UART banner and complete
-target persistence after a physical cold boot remain pending.
+reboot was performed by the update.
+
+The user then performed the requested power cycle with UART connected. The
+UART banner identifies `BOPOHA/BPI-M4-SPI 93a920c2ec8f (COPR vorona/bpi-m4)`,
+reports 2 GiB DRAM, and shows extlinux loading the selected Media r14 kernel
+and initramfs from SD. The manual read-only check on new boot
+`50524310-4a79-4c65-aaa6-961d768657e2` captured the entire chip twice in
+21.2762 and 22.7023 seconds. Both 16,777,216-byte captures matched the target
+SHA256 above. NOR geometry, sysfs mapping and root:root 0600 permissions were
+unchanged. SD root and eMMC mounted RW automatically; the existing eMMC
+persistence file matched its original hash. Ethernet/SSH and four CPUs passed,
+and the selected/running profile remained Media r14. The selected boot-log
+report independently shows all CPUs entering at EL2, retained Media memory
+reservations, SFC identity/geometry and an eMMC RW mount without storage I/O
+errors. Wi-Fi/Bluetooth firmware files are missing on this image; those paths
+and HDMI/audio playback were not qualified by this test.
 
 This demonstrates one successful physical erase/program/readback path on the
 development board. Protected-range/error tests, explicit erase/page-boundary
 qualification, physical timeout/error behavior, installer failure and original
-restoration, and boot/recovery qualification remain pending. Keep stable power,
+restoration, Server cold boot with this loader, 1 GiB hardware and recovery
+qualification remain pending. Keep stable power,
 UART and a proven recovery method. No automatic SPI write test is included;
 this result does not establish safe flashing or rollback for other failures.

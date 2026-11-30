@@ -18,6 +18,27 @@ DNF retains multiple versions and protects the running kernel. The kernel owns
 immutable /usr/lib/bpi-m4/kernels/RELEASE sources and matching modules. Generic
 bpi-m4-sd-boot owns the initramfs and /usr/sbin/bpi-m4-bootctl.
 
+DNF's default `installonly_limit=3` retains three versions of each kernel
+package, so Server and Media have separate retained sets. During development
+some manual installations used `--setopt=installonly_limit=0` to preserve
+additional recovery versions. This overrides the limit only for that command;
+it does not change `/etc/dnf/dnf.conf`. A later update can report
+`Exceeded installonly_limit` even when there is no new package to install.
+From the board administrator terminal, the user can review and perform cleanup:
+
+```sh
+dnf remove --oldinstallonly
+```
+
+On 2026-11-30 this removed Media r7 through r11, retaining Media r12, r13 and
+the running/default r14. Server r9, r13 and r14 remained installed separately.
+Each successful kernel `%preun` called `bpi-m4-bootctl remove RELEASE`, removing
+that release's generated SD boot bundle and regenerating the extlinux menu.
+The resulting UART menu had three Media and three Server entries, with Media
+r14 first. Cleanup does not erase or program SPI flash and does not repartition
+SD/eMMC. Retain a working fallback and inspect the proposed transaction before
+confirming removal.
+
 The initramfs discovers the SD root via PARTUUID, verifies CID/capacity/write
 bounds and matching modules, and mounts ext4. Its executable/library closure
 comes from locked signed Fedora RPMs. Refreshing userspace does not regenerate
