@@ -1,0 +1,79 @@
+# Build and release maintenance
+
+COPR is the release build service for this repository.
+It pulls Git and creates the SRPM internally with method `make_srpm`.
+The native build chroot is `fedora-45-aarch64` in `vorona/bpi-m4`.
+
+## Configure sources
+
+Use an authenticated COPR CLI, Git, Make, and `jq`:
+
+```sh
+make configure
+```
+
+[packaging/copr-scm.json](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/packaging/copr-scm.json) defines each package and SPEC.
+The source settings are:
+
+| Field | Value |
+| --- | --- |
+| Source type | SCM repository. |
+| SCM | Git. |
+| URL | `https://github.com/BOPOHA/BPI-M4-COPR.git`. |
+| Commit | `main`, or an exact commit for a reproducible rebuild. |
+| SPEC | Package path from `copr-scm.json`. |
+| SRPM method | `make_srpm`. |
+| Webhook builds | Off; request a build explicitly. |
+
+The source worker runs `.copr/Makefile` and `scripts/copr-srpm.bash`.
+It installs source-preparation tools, verifies inputs, and prepares source archives.
+Do not run that Makefile for host setup or upload a local SRPM.
+
+## Request builds
+
+Commit and push the source change first:
+
+```sh
+make build PACKAGE=bpi-m4-kernel
+make build PACKAGE=bpi-m4-kernel-media
+make build PACKAGE=bpi-m4-sd-boot
+make checks
+```
+
+Use any package name listed in `copr-scm.json`.
+The Media SPEC selects the Media profile from the shared kernel recipe.
+The resulting source RPM contains the selected profile.
+`make checks` runs the automated regression package in COPR.
+
+## Update inputs
+
+| File | Input |
+| --- | --- |
+| `inputs.kernel.lock.json` | Linux archive, signature, and signer. |
+| `inputs.initramfs.lock.json` | Signed runtime RPMs for the initramfs. |
+| `inputs.media-codecs.lock.json` | FFmpeg sources and signed Fedora library inputs. |
+| `inputs.module-check.lock.json` | Exact development RPM, ABI, and trust data. |
+| `config/media-firmware.json` | Vendor download URL, size, and hash. |
+| `packaging/kernel-update-release` | Numeric kernel package revision. |
+
+Verify signatures and hashes before changing locks.
+Keep source notices and imported file manifests.
+Increment `kernel-update-release` for each changed kernel release recipe.
+Increment the SPEC `Release` for other package changes, including documentation.
+Update the module-check lock when selecting a new kernel ABI.
+Check the IMAGE boot requirements before releasing a kernel.
+
+The SPECs retain a cross-build option for source maintenance.
+Release builds use native AArch64 tools. Native builds provide kernel-devel RPMs;
+cross builds omit them because their executable helpers target the build host.
+
+## Check a release
+
+Check the COPR build log, source commit, package version, and `%check` result.
+Check that the RPM appears in repository metadata.
+Keep a working kernel fallback during board testing.
+A successful build does not establish hardware behavior after a code change.
+
+`make test` runs local regressions when development tools are available.
+Run compilation and release checks in COPR.
+`make clean` removes generated files and bytecode.

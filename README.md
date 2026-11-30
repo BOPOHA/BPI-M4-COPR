@@ -1,45 +1,75 @@
 # BPI-M4-COPR
 
-OS RPM sources for native ARM64 COPR Git pull builds and repository hosting.
-No sibling checkout or submodule is required.
+RPM sources and COPR build configuration for the Banana Pi BPI-M4 / RTD1395.
+Packages target Fedora 45 aarch64 and the BOPOHA Linux 7.x SD boot path.
 
-Use `make configure` to reconcile COPR sources, `make build PACKAGE=bpi-m4-kernel`
-to request a native build, and `make checks` to run the regression package on
-COPR. These commands require an authenticated COPR CLI and jq. `make test` runs
-local regressions when their compiler and RPM tooling are already installed.
-No script starts sudo or authentication prompts.
+| Repository | Product |
+| --- | --- |
+| [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
+| [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
+| [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
+| [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
 
-See [boot contract](docs/BOOT-CONTRACT.md) and [source provenance](docs/PROVENANCE.md).
-Native ARM64 pull builds and hardware results are recorded in [validation](docs/VALIDATION.md).
+## Install
 
-Licensing: extracted code retains GPL/LGPL and imported notices. Selected new
-standalone files use [As-Is Noncommercial terms](licenses/As-Is-Noncommercial.txt).
-See [license scope](LICENSE.md).
-
-[COPR build workflow and SPEC toggles](docs/BUILD-PATHS.md).
-
-
-[COPR Git pull builds](docs/COPR-PULL.md) use the checked-in `.copr/Makefile`
-with source method `make_srpm`; COPR prepares SRPMs from this repository itself.
-
-Kernel r9 enables SD expansion settings by default in Server and Media; IMAGE
-needs no extra boot arguments. With `cloud-utils-growpart` and `e2fsprogs`
-installed, run on the board:
+Run commands manually in the board root terminal:
 
 ```sh
-sudo growpart /dev/mmcblk0 1
-sudo resize2fs /dev/mmcblk0p1
-df -h /
+dnf copr enable vorona/bpi-m4
+dnf install bpi-m4-kernel bpi-m4-sd-boot bpi-m4-board-support
 ```
 
-Media r8 passed both operations with explicit test options, producing a 29G
-root filesystem on a 32 GB card. See [first boot and expansion](docs/FIRST-BOOT.md)
-for the measured output and r8-to-r9 upgrade instructions.
+Use a compatible BOPOHA SPI and extlinux SD layout.
+The [IMAGE repository](https://github.com/BOPOHA/BPI-M4-IMAGE) prepares that layout.
+RPM installation does not program SPI.
 
-[Writable eMMC implementation TODO](docs/EMMC-RW.md) records the current
-read-only driver, authorized development-board tests and the steps to an
-internal-eMMC OS root. SPI reader and IMAGE installation are separate work.
+## Packages
 
-`make clean` removes `cache/`, `work/`, `out/` and Python bytecode caches in
-`bpi_packaging/` and `tests/`. The existing RPM cleanup helper handles read-only
-extracted directories. Personal configuration and local settings are preserved.
+| Package | Purpose |
+| --- | --- |
+| `bpi-m4-kernel` | Server kernel, DTB, and modules. |
+| `bpi-m4-kernel-media` | Media kernel with reserved firmware memory. |
+| `bpi-m4-sd-boot` | Generic initramfs and `bpi-m4-bootctl`. |
+| `bpi-m4-board-support` | Board configuration and support files. |
+| `bpi-m4-media-firmware` | Verified vendor firmware downloader. |
+| `bpi-m4-native-codecs` | Private software decoder library and player. |
+| `bpi-m4-module-checks` | Native external-module build check. |
+| `bpi-m4-build-checks` | Automated package and controller checks. |
+
+Native kernel builds also provide development RPMs for the exact kernel ABI.
+
+## Build
+
+Use an authenticated `copr-cli`, Git, Make, and `jq`:
+
+```sh
+make configure
+make build PACKAGE=bpi-m4-kernel
+make build PACKAGE=bpi-m4-kernel-media
+make checks
+```
+
+Commit and push before requesting a build.
+COPR pulls Git `main`, creates an SRPM in its source worker, and builds in
+`fedora-45-aarch64`. Do not build or upload a local SRPM.
+See [build and release maintenance](docs/BUILD.md).
+
+## Use and support
+
+- [First boot and SD expansion](docs/FIRST-BOOT.md).
+- [Kernel updates and fallback selection](docs/KERNEL-UPDATES.md).
+- [Server and Media selection](docs/MODES.md).
+- [Vendor Media firmware](docs/MEDIA-FIRMWARE.md).
+- [Software video decoding](docs/MEDIA-CODECS.md).
+- [External modules](docs/KERNEL-DEVEL.md).
+- [eMMC policy](docs/EMMC.md).
+- [Boot NOR interface](docs/SPI-NOR.md).
+- [Boot contract](docs/BOOT-CONTRACT.md).
+
+For a support report, include the running kernel, installed package versions,
+selected mode, device mapping, and relevant error messages.
+Do not publish private chip captures or storage identities.
+
+`make clean` removes `cache/`, `work/`, `out/`, and Python bytecode.
+Keep personal files outside generated directories.
+See [license scope](LICENSE.md) and [source provenance](docs/PROVENANCE.md).

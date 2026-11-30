@@ -2,7 +2,7 @@ Name: bpi-m4-board-support
 Version: 2
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 3.%{bpi_recipe}.bpi_m4.fc45
+Release: 4.%{bpi_recipe}.bpi_m4.fc45
 Summary: Configuration and documentation for the original Banana Pi M4
 License: GPL-2.0-or-later
 Source0: bpi-m4-board-support.tar.gz
@@ -21,7 +21,7 @@ Requires: bash
 Requires: kmod
 
 %description -n bpi-m4-media-support
-Headless HDMI test commands and documentation. Firmware startup remains explicit.
+HDMI startup helper and support instructions. Start firmware only on user request.
 
 %package -n bpi-m4-media
 Summary: Minimal Media kernel bundle for BPI-M4

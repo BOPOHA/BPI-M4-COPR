@@ -1,18 +1,38 @@
 # Boot contract
 
-Original Banana Pi M4 (RTD1395, 2 GiB). SPI loads SD root extlinux versioned
-kernel/DTB/generic initramfs bundles. Server uses full RAM; Media requires
-`bananapi,spi-media-handoff = "v1"` and compatible reserved memory.
-FSBL CPU0 entry is 0x100000; secondary entry is 0x30000 with the verified
-112-byte waiting loop. Kernel mailbox and EL3-to-EL2 patches must match.
-Kernel updates do not require SPI rebuilds. A normal Server-to-Media reboot was
-tested with the kernel-only package before ACPU activation; see MODES.md.
-After firmware activation, use physical power cycling until warm reset is
-qualified. Media HDMI/audio and eMMC boot remain unqualified.
+The board is a Banana Pi BPI-M4 / RTD1395 with 2 GiB RAM.
+BOPOHA SPI runs one U-Boot. It loads Linux, DTB, and initramfs from SD.
+Linux runs the initramfs and mounts the SD root filesystem.
+The vendor two-stage SD setup loads a second U-Boot from SD.
 
-Kernel r9 enables CID/capacity-bound full-card SD writes and mounted-device
-write opens by default. No IMAGE boot options are required for `growpart` or
-`resize2fs`; existing SPI supplies the required card identity and capacity.
-Media r8 passed online partition and filesystem growth with explicit test
-options on 2026-11-29. Native r9 build and default-setting hardware verification
-are pending. See [SD expansion](FIRST-BOOT.md).
+## SD bundle
+
+SPI scans SD partitions for `/boot/extlinux/extlinux.conf`.
+The selected partition must have a PARTUUID.
+Each kernel bundle contains matching `Image`, `board.dtb`, `initramfs.img`,
+and `SHA256SUMS` files under `/boot/bpi-m4/RELEASE`.
+
+The loader supplies root PARTUUID, SD CID, capacity, and write bounds.
+The initramfs verifies those inputs and matching modules before mounting ext4.
+Do not copy a kernel or DTB from another release into a bundle.
+Kernel updates that preserve this contract do not require a SPI rebuild.
+
+## CPU and Media handoff
+
+FSBL enters CPU0 at `0x100000`.
+Secondary CPUs enter at `0x30000` through the waiting loop.
+The 32-bit mailbox at `0x98007f30` and EL3-to-EL2 entry must match the kernel.
+
+Server uses memory without Media firmware reservations.
+Media requires compatible reserved memory and
+`bananapi,spi-media-handoff = "v1"` in `/chosen`.
+SPI leaves ACPU/RPC inactive. Linux starts Media firmware explicitly.
+Use a physical power cycle after firmware activation or a failed startup.
+
+## Storage
+
+Linux SD writes are bound to the selected card CID and capacity.
+The kernel permits partition-table and mounted-device writes for SD expansion.
+The SPI SD driver is read-only and has no persistent environment writes.
+SPI eMMC boot is not implemented. Linux eMMC access has a separate write policy.
+See [eMMC policy](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/EMMC.md) and [SD expansion](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/FIRST-BOOT.md).

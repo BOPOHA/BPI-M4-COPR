@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Experimental firmware startup is explicit and never retried in a live boot.
+# Start firmware only on request. Do not retry in the same boot.
 set -euo pipefail
 (( $# == 0 )) || { echo "Usage: sudo $0" >&2; exit 2; }
 (( EUID == 0 )) || { echo 'Run with sudo on the BPI-M4.' >&2; exit 1; }
