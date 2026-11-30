@@ -113,7 +113,7 @@ metadata/hashes only and can be retrieved over unprivileged SSH. Keep both
 complete captures privately; never commit or publish them.
 
 The measured mapping and geometry are coordinated with
-[the SPI installer guide](../../BPI-M4-SPI/docs/SPI-INSTALL.md). The current
+[the SPI installer guide](https://github.com/BOPOHA/BPI-M4-SPI-tools/blob/main/docs/SPI-INSTALL.md). The current
 installer uses native distribution `mtd-utils` (`mtd_debug`, `flashcp -p`) and
 accepts whole NOR character devices with 4–64 KiB erase geometry. Those
 userspace tools do not provide this controller driver.
