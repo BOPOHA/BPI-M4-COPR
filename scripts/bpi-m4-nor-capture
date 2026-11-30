@@ -53,7 +53,7 @@ hash_b=$(sha256sum "$work/nor-2.bin" | cut -d ' ' -f1)
 {
     sha256sum "$work/nor-1.bin" "$work/nor-2.bin"
     echo 'READ_ONLY_CAPTURE=PASS bytes_each=16777216'
-    echo 'Erase, program, rollback and bootloader cold-boot qualification remain pending.'
+    echo 'This helper verifies read-only capture; consult qualification records for write, rollback and boot status.'
 } >> "$work/discovery.txt"
 cat "$work/discovery.txt"
 # Publish metadata only; full chip captures remain private in the 0700 directory.

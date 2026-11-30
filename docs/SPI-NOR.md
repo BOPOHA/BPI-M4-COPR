@@ -1,11 +1,11 @@
 # Original BPI-M4 boot NOR / MTD
 
 The RTD1395 SFC implementation targets Linux 7.3.5 and both normal Server and
-Media COPR kernel RPMs, starting with r14. Native builds and read-only NOR
-hardware qualification passed. The board exposes a complete 16 MiB Winbond
-NOR character device with 4 KiB erase geometry, and two full captures match.
-No SPI erase or write was performed. Erase/program, safe bootloader installation
-and rollback remain unqualified. The pre-deployment r13 board had no MTD.
+Media COPR kernel RPMs, starting with r14. Native builds, read-only NOR captures
+and one user-performed Linux firmware update with complete target readback
+passed. The board exposes a complete 16 MiB Winbond NOR character device with
+4 KiB erase geometry. Cold boot of this update, physical fault handling and
+rollback remain pending. The pre-deployment r13 board had no MTD.
 
 ## Pinned BSP audit
 
@@ -142,8 +142,9 @@ are published in repository metadata. No local kernel build was performed.
 
 The user installed and verified Media r14 and its matching devel RPM, selected
 the versioned bundle and rebooted manually. Read-only enumeration and two full
-captures passed on boot `40369e03-1439-4269-9e08-522564123b6c`. No privileged
-agent command or SPI erase/program was executed.
+captures passed on boot `40369e03-1439-4269-9e08-522564123b6c`. No SPI
+erase/program occurred during that read-only qualification. The later manual
+firmware update is recorded separately below; agents ran no privileged commands.
 
 ## Read-only hardware evidence
 
@@ -199,8 +200,38 @@ source or RPM change was needed. The existing 32 MiB `/mnt/emmc/persist.bin`
 also matched the r13 persistence hash on an unprivileged read:
 `40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702`.
 
-Later hardware qualification requires a user-selected recoverable erase span,
-protected-range/error tests, erase blank checks, page/boundary writes and full
-readback, installer failure/rollback tests and a UART-observed bootloader cold
-boot. Keep stable power, UART and a proven recovery method. No automatic SPI
-write test is included, and this driver is not yet a qualified flashing path.
+## Manual Linux firmware update
+
+On 2026-11-30 the user installed and verified firmware RPM
+`bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64` (COPR 11408134) and tools
+RPM `bpi-m4-spi-tools-1.0-5.gita613001a66b3.fc45.aarch64` (COPR 11408141).
+Fresh matching complete captures produced a private 2 GiB stage. Exact original
+and target images were verified on another device, and the user confirmed UART
+availability and verified the existing private recovery bundle before writing.
+
+The user ran the guarded manual apply script on Media r14 boot
+`896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb`. Its two complete preflight reads matched
+the original, then `flashcp -p -v` updated 72 differing 4 KiB blocks. The bounding
+erase span was offset 196,608, length 315,392 bytes (`0x30000` through `0x7d000`,
+77 blocks); the actual 72 changed blocks total 294,912 bytes. The complete
+16,777,216-byte readback matched the target byte for byte. Apply and logging
+both returned zero, from 02:12:37Z to 02:17:02Z (4 minutes 25 seconds).
+
+| Complete image | SHA256 |
+| --- | --- |
+| Original | `f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651` |
+| Target | `4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8` |
+
+The [metadata-only apply record](hardware/spi-nor-r14-linux-update-2026-11-30.txt)
+contains no flash contents. Immediately after apply, unprivileged inspection
+confirmed four CPUs, SD root and eMMC RW, Ethernet/SSH, unchanged root:root 0600
+MTD permissions, and the unchanged eMMC persistence hash recorded above. No
+reboot was performed by the update. The new loader's UART banner and complete
+target persistence after a physical cold boot remain pending.
+
+This demonstrates one successful physical erase/program/readback path on the
+development board. Protected-range/error tests, explicit erase/page-boundary
+qualification, physical timeout/error behavior, installer failure and original
+restoration, and boot/recovery qualification remain pending. Keep stable power,
+UART and a proven recovery method. No automatic SPI write test is included;
+this result does not establish safe flashing or rollback for other failures.

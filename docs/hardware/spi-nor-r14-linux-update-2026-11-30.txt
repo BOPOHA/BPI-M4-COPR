@@ -1,0 +1,40 @@
+# User-performed Linux update; public metadata only, no flash contents.
+# Report retrieved after apply, before physical power cycle.
+kernel=7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892
+boot_id=896b5c56-8ea9-4cb3-bd6e-cbdee6a66afb
+firmware=bpi-m4-spi-2027.01~rc3-8.git93a920c2ec8f.fc45.aarch64
+firmware_copr=11408134
+tools=bpi-m4-spi-tools-1.0-5.gita613001a66b3.fc45.aarch64
+tools_copr=11408141
+device=/dev/mtd0
+sysfs=/sys/devices/platform/soc@0/9801a800.flash-controller/mtd/mtd0
+driver=rtd1395-sfc
+jedec_id=ef4018
+dev:    size   erasesize  name
+mtd0: 01000000 00001000 "bpi-m4-boot-nor"
+size=16777216
+erasesize=4096
+writesize=1
+permissions=600 user=root group=root
+original_sha256=f7ae1a4130351fa77f7828e65b549370ef221135a59a8153ef130429da8ba651
+target_sha256=4a1b373eba4051767e9446e6494814bbbd558bcaa5aeb3012f1386fd5fb51dc8
+bounding_erase_span_offset_bytes=196608
+bounding_erase_span_length_bytes=315392
+bounding_erase_span_blocks=77
+flashcp_diff_blocks=72
+changed_bytes=294912
+preflight_complete_reads=2
+readback_bytes=16777216
+full_target_byte_comparison=PASS
+START 2026-11-30T02:12:37Z
+END 2026-11-30T02:17:02Z
+apply_status=0
+log_status=0
+cpus=0-3
+sd_root=/dev/mmcblk0p1 ext4 rw,noatime
+emmc=/dev/mmcblk1p1 ext4 rw,relatime
+emmc_persist_sha256=40ce8343f3029c6d194dde9dfc54e65a138485fbb697634bfe863c1148071702
+ethernet_ssh=PASS
+reboot_performed_by_apply=no
+new_loader_cold_boot=PENDING
+physical_fault_and_rollback_qualification=PENDING
