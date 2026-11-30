@@ -3,9 +3,9 @@ export PYTHONDONTWRITEBYTECODE := 1
 COPR_CLI ?= copr-cli
 PACKAGE ?= bpi-m4-kernel
 PROJECT := $(shell jq -r .project packaging/copr-scm.json)
-.PHONY: help configure build checks test
+.PHONY: help configure build checks test clean
 help:
-	@echo 'make configure; make build PACKAGE=bpi-m4-kernel; make checks; make test'
+	@echo 'make configure; make build PACKAGE=bpi-m4-kernel; make checks; make test; make clean'
 	@echo 'Builds pull Git on COPR (fedora-45-aarch64). test runs local regressions.'
 configure:
 	COPR_CLI="$(COPR_CLI)" ./scripts/configure-copr-scm.bash
@@ -17,3 +17,6 @@ checks:
 test:
 	bash tests/check-emmc-clock.bash
 	python3 -m unittest discover -s tests -v
+clean:
+	./scripts/clean-rpm-work.bash cache work out
+	find bpi_packaging tests -type d -name __pycache__ -prune -exec rm -rf -- {} +

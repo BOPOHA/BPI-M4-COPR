@@ -39,3 +39,7 @@ for the measured output and r8-to-r9 upgrade instructions.
 [Writable eMMC implementation TODO](docs/EMMC-RW.md) records the current
 read-only driver, authorized development-board tests and the steps to an
 internal-eMMC OS root. SPI reader and IMAGE installation are separate work.
+
+`make clean` removes `cache/`, `work/`, `out/` and Python bytecode caches in
+`bpi_packaging/` and `tests/`. The existing RPM cleanup helper handles read-only
+extracted directories. Personal configuration and local settings are preserved.
