@@ -26,7 +26,9 @@ Automated controller harnesses are maintained in `tests/`.
 ## Release inputs
 
 Linux sources and signatures are pinned in `inputs.kernel.lock.json`.
-Initramfs RPMs, codec inputs, and module-check inputs have separate locks.
+Initramfs RPMs and codec inputs have separate locks.
+The module check uses a pinned signing key to select the current published
+development RPM. Its source RPM records the exact package, hash, and ABI.
 Keep the trust anchors and signature checks when updating them.
 The private FFmpeg decoder is LGPL-2.1-or-later.
 See [codec maintenance](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/MEDIA-CODECS.md) and [vendor firmware](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/MEDIA-FIRMWARE.md).

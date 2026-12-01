@@ -52,7 +52,7 @@ The resulting source RPM contains the selected profile.
 | `inputs.kernel.lock.json` | Linux archive, signature, and signer. |
 | `inputs.initramfs.lock.json` | Signed runtime RPMs for the initramfs. |
 | `inputs.media-codecs.lock.json` | FFmpeg sources and signed Fedora library inputs. |
-| `inputs.module-check.lock.json` | Exact development RPM, ABI, and trust data. |
+| `inputs.module-check.json` | Repository and signing-key policy for the current development RPM. |
 | `config/media-firmware.json` | Vendor download URL, size, and hash. |
 | `packaging/kernel-update-release` | Numeric kernel package revision. |
 
@@ -63,7 +63,8 @@ when only the download URL changes.
 Keep source notices and imported file manifests.
 Increment `kernel-update-release` for each changed kernel release recipe.
 Increment the SPEC `Release` for other package changes, including documentation.
-Update the module-check lock when selecting a new kernel ABI.
+Run the module check after the kernel RPM appears in repository metadata.
+The source worker selects the current development RPM and records its exact ABI.
 Check the IMAGE boot requirements before releasing a kernel.
 
 The SPECs retain a cross-build option for source maintenance.

@@ -16,13 +16,21 @@ make -C "/usr/lib/modules/$(uname -r)/build" M="$PWD" modules
 ```
 
 Keep fallback kernels installed.
-For release checks, update `inputs.module-check.lock.json` with the selected
-signed development RPM, hash, and exact ABI. Then request the native check:
+For release checks, request the native check after the kernel RPM appears in
+COPR repository metadata:
 
 ```sh
 make build PACKAGE=bpi-m4-module-checks
 ```
 
-The COPR check verifies the locked RPM and builds against its prepared tree.
-It checks module version data without rebuilding Linux.
+The source worker selects the newest published Server development RPM with DNF.
+It checks the pinned signing key, RPM signature, package name, and architecture.
+It gets the exact ABI from the RPM. No kernel version or RPM URL is fixed in Git.
+`inputs.module-check.json` sets the repository and signing-key policy.
+
+The source RPM contains the selected development RPM, its hash, and ABI.
+The result RPM records those inputs in `module-check-input.json` and reports
+the module version check in `result.txt`.
+It builds a module against that exact tree without rebuilding Linux.
+An older unpublished or failed kernel build does not change this selection.
 See [build maintenance](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/BUILD.md).

@@ -13,6 +13,8 @@ Each kernel bundle contains matching `Image`, `board.dtb`, `initramfs.img`,
 and `SHA256SUMS` files under `/boot/bpi-m4/RELEASE`.
 
 The loader supplies root PARTUUID, SD CID, capacity, and write bounds.
+It sets a local, unicast Ethernet MAC address from the SHA256 of the SD CID.
+The same card gives the same MAC address. A different card can change the address.
 The initramfs verifies those inputs and matching modules before mounting ext4.
 Do not copy a kernel or DTB from another release into a bundle.
 Kernel updates that preserve this contract do not require a SPI rebuild.

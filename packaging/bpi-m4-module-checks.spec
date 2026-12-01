@@ -5,12 +5,13 @@ Name: bpi-m4-module-checks
 Version: 1
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 1.%{bpi_recipe}.fc45
+Release: 2.%{bpi_recipe}.fc45
 Summary: Native external-module test against a published BPI-M4 development RPM
 License: GPL-2.0-or-later
 Source0: kernel-devel.rpm
 Source1: kernel-devel.sha256
 Source2: kernel-release
+Source3: module-check-input.json
 BuildRequires: gcc
 BuildRequires: make
 BuildRequires: binutils
@@ -51,6 +52,7 @@ printf 'Published native tree built smoke.ko with matching vermagic: %%s\n' "$re
 
 %install
 install -Dpm0644 result.txt %{buildroot}/usr/share/doc/%{name}/result.txt
+install -Dpm0644 %{SOURCE3} %{buildroot}/usr/share/doc/%{name}/module-check-input.json
 
 %files
-%doc /usr/share/doc/%{name}/result.txt
+%doc /usr/share/doc/%{name}

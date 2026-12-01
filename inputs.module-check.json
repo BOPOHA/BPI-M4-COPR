@@ -1,0 +1,8 @@
+{
+  "repo_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/fedora-45-aarch64/",
+  "package": "bpi-m4-kernel-devel",
+  "arch": "aarch64",
+  "releasever": "45",
+  "key_url": "https://download.copr.fedorainfracloud.org/results/vorona/bpi-m4/pubkey.gpg",
+  "key_sha256": "6cd682ef4c2a00dbcc5ed86a400194cf45b8c6de8ced7e66ce32be7f5704f86d"
+}
