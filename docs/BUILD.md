@@ -45,6 +45,15 @@ The Media SPEC selects the Media profile from the shared kernel recipe.
 The resulting source RPM contains the selected profile.
 `make checks` runs the automated regression package in COPR.
 
+## SPI package builds
+
+SPI packages use the separate [SPI repository](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/BUILD.md)
+and [tools repository](https://github.com/BOPOHA/BPI-M4-SPI-tools).
+Build and publish `bpi-m4-spi-devel` before `bpi-m4-spi`.
+The firmware SPEC uses the development RPM as a build dependency.
+Board users install only `bpi-m4-spi` and `bpi-m4-spi-tools`.
+The updater retains required early boot components from the board.
+
 ## Update inputs
 
 | File | Input |
