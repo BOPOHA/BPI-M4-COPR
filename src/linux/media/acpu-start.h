@@ -4,7 +4,7 @@
  * 25f5b88ec4ba34029f964693dc34028b26e6c67c,
  * u-boot-rtk/image/rtd1395/src/{a_entry,exc_redirect,exc_dispatch,ros_bootvector}.S.
  * Store each instruction in big-endian order in reserved RAM.
- * The retained boot stub jumps to 0xa0002000 after the secure handoff.
+ * The ISO ROM jump register selects 0xa0002000 before clock release.
  */
 #ifndef BPI_M4_ACPU_START_H
 #define BPI_M4_ACPU_START_H

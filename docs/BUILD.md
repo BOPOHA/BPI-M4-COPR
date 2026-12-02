@@ -110,3 +110,7 @@ retain the recipe ID. Keep the required Fedora options in both kernel profiles.
 The Media driver installs MIPS entry code and exception vectors from source
 in reserved RAM before ACPU startup. `startup-provenance.json` records the
 reference sources. Keep these regions outside Linux memory allocation.
+
+The Media driver selects the RAM entry through `ISO_RESERVED_USE_3` before
+clock release. Check register readback. A copied boot stub in ARM RAM is not
+required for the SoC ROM path.

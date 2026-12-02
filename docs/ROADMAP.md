@@ -5,7 +5,7 @@ A build pass does not prove that a feature works on the board.
 
 | Item | Status | Complete when |
 | --- | --- | --- |
-| Fedora kernel features | Board test pending | ACL, file capabilities, audit, ZRAM, PSI, BPF, nftables, and NFS client checks pass on the board. |
+| Fedora kernel features | Complete | ACL, file capabilities, audit, ZRAM, PSI, BPF, nftables, and NFS client support pass board checks. |
 | Kernel release names | Complete | Short names work with existing boot bundles. RPM metadata retains the source ID. |
 | Media firmware startup | Board test pending | ACPU starts after a cold boot. RPC checks pass. Linux creates the HDMI DRM card. |
 | HDMI and Wayland desktop | Board test pending | Display output, USB input, local seat access, and a Wayland compositor work together. |

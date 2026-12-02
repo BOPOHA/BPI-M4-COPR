@@ -68,13 +68,13 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +722,190 @@
+@@ -710,6 +722,198 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
 +}
 +
-+/* Install source-defined MIPS instructions before the retained boot stub runs. */
++/* Install source-defined MIPS instructions before the ACPU boot ROM runs. */
 +static int acpu_write_code(void __iomem *base, u32 offset,
 +                           const u32 *words, size_t count)
 +{
@@ -90,26 +90,34 @@ Original source copyright and license notices are retained.
 +
 +static int acpu_prepare_entry(struct rtd_acpu *acpu)
 +{
-+ struct resource vectors, boot;
-+ void __iomem *entry, *stub;
++ struct resource vectors;
++ struct regmap *iso;
++ unsigned int jump;
++ void __iomem *entry;
 + int ret;
 +
-+ ret = acpu_region(acpu, "vectors", &vectors) ?: acpu_region(acpu, "boot", &boot);
++ ret = acpu_region(acpu, "vectors", &vectors);
 + if (ret) return ret;
-+ if (vectors.start != 0 || resource_size(&vectors) != 0x3000 ||
-+     boot.start != 0x1fc00000 || resource_size(&boot) != 0x1000)
++ if (vectors.start != 0 || resource_size(&vectors) != 0x3000)
 +  return dev_err_probe(acpu->dev, -EINVAL, "Invalid ACPU code reservation\n");
++ iso = syscon_regmap_lookup_by_phandle(acpu->dev->of_node, "realtek,iso");
++ if (IS_ERR(iso)) return PTR_ERR(iso);
 + entry = devm_ioremap(acpu->dev, vectors.start, resource_size(&vectors));
-+ stub = devm_ioremap(acpu->dev, boot.start, resource_size(&boot));
-+ if (!entry || !stub) return -ENOMEM;
-+ if (readl(stub) != cpu_to_be32(0x3c04d800))
-+  return dev_err_probe(acpu->dev, -EINVAL, "Retained ACPU boot stub not recognized\n");
++ if (!entry) return -ENOMEM;
 + ret = acpu_write_code(entry, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
 +       acpu_write_code(entry, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:
 +       acpu_write_code(entry, 0x1900, acpu_vector_words, ARRAY_SIZE(acpu_vector_words)) ?:
 +       acpu_write_code(entry, 0x2000, acpu_entry_words, ARRAY_SIZE(acpu_entry_words));
 + if (ret) return dev_err_probe(acpu->dev, ret, "ACPU entry code readback failed\n");
-+ dev_info(acpu->dev, "ACPU entry and exception vectors prepared in reserved RAM\n");
++ /* RTD1395 boot ROM reads ISO_RESERVED_USE_3 before entering RAM code.
++  * The clock remains off until firmware and RPC data are also prepared.
++  */
++ ret = regmap_write(iso, 0x1c, 0xa0002000);
++ if (ret) return ret;
++ ret = regmap_read(iso, 0x1c, &jump);
++ if (ret || jump != 0xa0002000)
++  return dev_err_probe(acpu->dev, ret ?: -EIO, "ACPU ROM jump readback failed\n");
++ dev_info(acpu->dev, "ACPU ROM jump and exception vectors prepared\n");
 + return 0;
 +}
 +
@@ -259,7 +267,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +983,9 @@
+@@ -787,7 +991,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -270,7 +278,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -806,6 +1004,17 @@
+@@ -806,6 +1012,17 @@
  	if (ret)
  		return ret;
  
