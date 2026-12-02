@@ -1,6 +1,8 @@
 """Execute the source-defined MIPS entry and exception paths."""
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,6 +101,20 @@ class AcpuStartup(unittest.TestCase):
                              (0x01a6c601, 0xa00000b4)):
             cpu = Mips(0xa0000100, program('acpu_dispatch_words'), prid)
             self.assertEqual(cpu.leave(), target)
+
+    def test_board_patch_accepts_the_kernel_source_dts(self):
+        relative = 'arch/arm64/boot/dts/realtek/bpi-m4-fc.dts'
+        patch = (ROOT/'patches/linux/40-board-integration.patch').read_text()
+        marker = '--- a/'+relative
+        patch = marker+patch.split(marker, 1)[1]
+        with tempfile.TemporaryDirectory() as directory:
+            board = Path(directory)/relative
+            board.parent.mkdir(parents=True)
+            board.write_bytes((ROOT/'src/linux/board.dts').read_bytes())
+            subprocess.run(['patch', '--batch', '--fuzz=0', '-p1'],
+                           cwd=directory, input=patch, text=True, check=True,
+                           stdout=subprocess.DEVNULL)
+            self.assertIn('fc_audio_fw:', board.read_text())
 
     def test_code_fits_each_reserved_slot(self):
         for name, capacity in (('acpu_redirect_words', 0x80),
