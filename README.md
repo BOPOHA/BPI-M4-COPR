@@ -15,6 +15,13 @@ Desktop rendering and video decoding use the CPU.
 | [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
 | [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
 
+## Supported configuration
+
+- Board: Banana Pi BPI-M4 / RTD1395 with 2 GiB DDR4.
+- OS: Fedora 45 aarch64, Server or Media profile.
+- Boot: compatible BOPOHA SPI and the IMAGE SD layout.
+- Update path: versioned kernel bundles with a manual fallback.
+
 ## Install
 
 Run commands manually in the board root terminal:
@@ -37,6 +44,7 @@ RPM installation does not program SPI.
 | `bpi-m4-sd-boot` | Generic initramfs and `bpi-m4-bootctl`. |
 | `bpi-m4-board-support` | Board configuration and support files. |
 | `bpi-m4-media-support` | HDMI firmware and audio startup service. |
+| `bpi-m4-media` | Media kernel bundle and boot mode selection. |
 | `bpi-m4-meta-xfce` | Optional Xfce Wayland desktop, audio, and browser dependencies. |
 | `bpi-m4-media-driver` | ACPU module update for the exact Media kernel ABI. |
 | `bpi-m4-media-firmware` | Verified vendor firmware downloader. |
@@ -77,11 +85,20 @@ See [support status](docs/ROADMAP.md) for tested functions and open work.
 - [Boot NOR interface](docs/SPI-NOR.md).
 - [Boot contract](docs/BOOT-CONTRACT.md).
 
+## Upgrade and rollback
+
+- [Kernel updates](docs/KERNEL-UPDATES.md) keep the previous versioned bundle.
+  Select it from the extlinux menu if a new kernel fails.
+- Return to the Server profile with `bpi-m4-mode server`.
+- Remove the optional desktop with `dnf remove bpi-m4-meta-xfce`.
+  This does not remove the Media kernel or firmware.
+
 Report faults through [GitHub Issues](https://github.com/BOPOHA/BPI-M4-COPR/issues).
 Include the running kernel, package versions, selected mode, device mapping,
 and error messages. Run `make test` before you submit a code change.
 Do not publish private chip captures or storage identities.
 
-`make clean` removes `cache/`, `work/`, `out/`, and Python bytecode.
+`make clean` removes `cache/`, `work/`, `out/`, `.pytest_cache`, and Python
+bytecode.
 Keep personal files outside generated directories.
 See [license scope](LICENSE.md) and [source provenance](docs/PROVENANCE.md).

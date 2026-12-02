@@ -5,13 +5,14 @@ Name: bpi-m4-module-checks
 Version: 1
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 3.%{bpi_recipe}.fc45
+Release: 4.%{bpi_recipe}%{?dist}
 Summary: Native external-module test against a published BPI-M4 development RPM
 License: GPL-2.0-or-later
 Source0: kernel-devel.rpm
 Source1: kernel-devel.sha256
 Source2: kernel-release
 Source3: module-check-input.json
+Source4: GPL-2.0.txt
 BuildRequires: gcc
 BuildRequires: make
 BuildRequires: binutils
@@ -26,8 +27,9 @@ using an extracted published native development RPM, without rebuilding Linux.
 
 %prep
 mkdir -p tree module
-(cd %{_sourcedir}; sha256sum --check --strict kernel-devel.sha256)
-rpm2cpio %{SOURCE0} | (cd tree; cpio --quiet -idm --no-absolute-filenames)
+cp %{SOURCE0} %{SOURCE1} .
+sha256sum --check --strict kernel-devel.sha256
+rpm2cpio kernel-devel.rpm | (cd tree; cpio --quiet -idm --no-absolute-filenames)
 
 %build
 set -euo pipefail
@@ -51,8 +53,14 @@ test "$(modinfo -F vermagic module/smoke.ko | cut -d ' ' -f1)" = "$release"
 printf 'Published native tree built smoke.ko with matching vermagic: %%s\n' "$release" >result.txt
 
 %install
-install -Dpm0644 result.txt %{buildroot}/usr/share/doc/%{name}/result.txt
-install -Dpm0644 %{SOURCE3} %{buildroot}/usr/share/doc/%{name}/module-check-input.json
+install -Dpm0644 result.txt %{buildroot}%{_datadir}/doc/%{name}/result.txt
+install -Dpm0644 %{SOURCE3} %{buildroot}%{_datadir}/doc/%{name}/module-check-input.json
+install -Dpm0644 %{SOURCE4} %{buildroot}%{_datadir}/licenses/%{name}/COPYING
 
 %files
-%doc /usr/share/doc/%{name}
+%license %{_datadir}/licenses/%{name}
+%doc %{_datadir}/doc/%{name}
+
+%changelog
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 1-4
+- Check an external module against the published development RPM.

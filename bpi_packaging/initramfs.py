@@ -2,6 +2,7 @@
 import gzip
 import platform
 import os
+import sys
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -135,3 +136,13 @@ def build(root, output):
         'inputs_sha256': {name: sha(target_path(root, name)) for name in sorted(dependencies)},
         'init_sha256': sha(stage/'init'), 'output_sha256': sha(output),
         'host_binaries_included': False, 'kernel_storage_filesystems': 'built-in SD and ext4'})
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit('Usage: python3 -m bpi_packaging.initramfs RUNTIME OUTPUT')
+    build(Path(sys.argv[1]), Path(sys.argv[2]))
+
+
+if __name__ == '__main__':
+    main()

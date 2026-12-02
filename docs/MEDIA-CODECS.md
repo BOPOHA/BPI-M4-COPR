@@ -9,7 +9,7 @@ H.264 and HEVC decoders are included. Hardware video decoding is not implemented
 Run package installation and display startup in the board root terminal:
 
 ```sh
-dnf --setopt=install_weak_deps=False install bpi-m4-native-codecs mpv
+dnf --setopt=install_weak_deps=False install bpi-m4-media-support bpi-m4-native-codecs mpv kbd
 bpi-m4-hdmi-start
 openvt -c 7 -s -w -- bpi-m4-play /path/to/video.mp4
 ```

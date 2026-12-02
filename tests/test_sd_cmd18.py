@@ -4,7 +4,7 @@ import subprocess
 import re
 import tempfile
 import unittest
-from tests.test_sd_fast import fast_harness
+from tests.harness.sd_fast import fast_harness
 
 DRIVER = Path(__file__).resolve().parents[1] / 'src/linux/mmc'
 

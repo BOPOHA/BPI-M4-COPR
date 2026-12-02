@@ -1,0 +1,16 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test tools
+        run: >
+          dnf install -y gcc make git-core patch python3 gnupg2 rpm rpm-build
+          jq gzip util-linux-core systemd qemu-user-static-aarch64
+          binutils-aarch64-linux-gnu findutils gawk diffutils
+      - run: make test

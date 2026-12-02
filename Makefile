@@ -19,4 +19,5 @@ test:
 	python3 -m unittest discover -s tests -v
 clean:
 	./scripts/clean-rpm-work.bash cache work out
+	rm -rf -- .pytest_cache
 	find bpi_packaging tests -type d -name __pycache__ -prune -exec rm -rf -- {} +

@@ -6,16 +6,8 @@ Linux hardware video decoding is not implemented.
 
 ## Source
 
-[config/media-firmware.json](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/config/media-firmware.json) defines the download:
-
-| Field | Value |
-| --- | --- |
-| Repository | `BPI-SINOVOIP/BPI-M4-bsp`. |
-| Commit | `25f5b88ec4ba34029f964693dc34028b26e6c67c`. |
-| File | `rtk-pack/rtk/bpi-m4/configs/default/linux/bluecore.audio`. |
-| Size | 4,319,769 bytes. |
-| SHA256 | `774832da0a18c1ba837ff41926502fb8444e83397562c7170c71435416aff4df`. |
-
+[config/media-firmware.json](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/config/media-firmware.json)
+pins the vendor repository, commit, file path, size, and SHA256.
 The RPM and SRPM contain the downloader and metadata only.
 Vendor firmware redistribution terms are not established by the pinned BSP.
 The downloader retrieves the file directly from the vendor over HTTPS.
@@ -27,7 +19,7 @@ Run commands manually in the board root terminal:
 ```sh
 dnf upgrade bpi-m4-sd-boot
 dnf install bpi-m4-media bpi-m4-media-firmware bpi-m4-media-support
-  bpi-m4-fetch-media-firmware
+bpi-m4-fetch-media-firmware
 bpi-m4-mode media
 bpi-m4-bootctl verify
 ```

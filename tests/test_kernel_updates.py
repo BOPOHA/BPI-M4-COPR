@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -296,7 +297,7 @@ class KernelUpdates(unittest.TestCase):
         sources = self.root/'sources'
         sources.mkdir()
         for name, value in {'bpi-build-id':'0123456789ab', 'bpi-build-profile':'server',
-                            'bpi-boot-mode':'spi', 'kernel-update-release':'2'}.items():
+                            'kernel-update-release':'2'}.items():
             (sources/name).write_text(value+'\n')
         command = ['rpmspec', '--target', 'aarch64', '--define', '_sourcedir '+str(sources), '-q']
         spec = ROOT/'packaging/bpi-m4-kernel.spec'
@@ -322,14 +323,25 @@ class KernelUpdates(unittest.TestCase):
 
 
     def test_rpm_install_and_erase_execute_the_kernel_hooks(self):
-        # Build small lifecycle fixtures in Mock, using the real parsed kernel
-        # scriptlets. Redirect only the helper's root to this private directory.
+        # Build small lifecycle fixtures with a private RPM database, using the real
+        # parsed kernel scriptlets. Redirect only the helper's root to this
+        # private directory.
         sources = self.root/'sources'
         sources.mkdir()
         top = self.root/'rpmbuild'
         for directory in ('BUILD', 'BUILDROOT', 'RPMS', 'SOURCES', 'SPECS', 'SRPMS'):
             (top/directory).mkdir(parents=True)
         database = self.root/'rpmdb'
+        database.mkdir()
+        if shutil.which('selinuxenabled') and subprocess.run(
+                ['selinuxenabled']).returncode == 0:
+            try:
+                subprocess.run(['chcon', '-t', 'tmp_t', self.root],
+                               check=True, capture_output=True)
+                subprocess.run(['chcon', '-t', 'rpm_var_lib_t', database],
+                               check=True, capture_output=True)
+            except (OSError, subprocess.CalledProcessError) as error:
+                self.skipTest(f'Cannot label a temporary RPM database: {error}')
         rpm = ['rpm', '--dbpath', str(database), '--noplugins', '--nocontexts',
                '--nosignature', '--nodeps']
         result = subprocess.run(['rpm', '--dbpath', str(database), '--initdb'],
@@ -344,14 +356,15 @@ class KernelUpdates(unittest.TestCase):
         releases = []
         for revision in (1, 2):
             for name, value in {'bpi-build-id':'0123456789ab', 'bpi-build-profile':'server',
-                                'bpi-boot-mode':'spi', 'kernel-update-release':str(revision)}.items():
+                                'kernel-update-release':str(revision)}.items():
                 (sources/name).write_text(value+'\n')
             parsed = subprocess.check_output(['rpmspec', '--target', 'aarch64',
                 '--define', '_sourcedir '+str(sources), '--parse',
                 ROOT/'packaging/bpi-m4-kernel.spec'], text=True)
             hooks = parsed[parsed.index('\n%post -p /bin/bash\n'):]
-            hooks = hooks.replace('/usr/sbin/bpi-m4-bootctl',
-                shlex.quote(str(BOOTCTL))+' --root '+shlex.quote(str(self.root)))
+            for bootctl in ('/usr/sbin/bpi-m4-bootctl', '/usr/bin/bpi-m4-bootctl'):
+                hooks = hooks.replace(bootctl,
+                    shlex.quote(str(BOOTCTL))+' --root '+shlex.quote(str(self.root)))
             hooks = hooks.replace('/run/bpi-m4-kernel-updates',
                 str(self.root/'run/bpi-m4-kernel-updates'))
             release = '7.3.5-'+str(revision)+'.bpi_m4'

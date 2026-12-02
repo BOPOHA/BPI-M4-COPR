@@ -1,9 +1,9 @@
-import platform
 """Pinned upstream native decoders in a private COPR-built RPM.
 
 Only libavcodec is overridden for bpi-m4-play. Fedora's libavutil and other
 libraries remain in use; their ABI is checked before packaging.
 """
+import platform
 import re
 import shutil
 import subprocess

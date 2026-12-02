@@ -49,18 +49,24 @@ The resulting source RPM contains the selected profile.
 
 ## SPI package builds
 
-SPI packages use the separate [SPI repository](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/BUILD.md)
-and [tools repository](https://github.com/BOPOHA/BPI-M4-SPI-tools).
-Build and publish `bpi-m4-spi-devel` before `bpi-m4-spi`.
-The firmware SPEC uses the development RPM as a build dependency.
-Board users install only `bpi-m4-spi` and `bpi-m4-spi-tools`.
-The updater retains required early boot components from the board.
+SPI firmware and updater packages are built from their own repositories:
 
-The separate [recovery repository](https://github.com/BOPOHA/BPI-M4-SPI-recovery)
-provides `bpi-m4-spi-recovery` for the recovery computer.
-It uses Git `main` and `make_srpm` in the same project.
-Its native Fedora 45 builds use both `x86_64` and `aarch64`.
-The RPM includes a udev rule. It contains no vendor firmware or board backups.
+- [SPI build instructions](https://github.com/BOPOHA/BPI-M4-SPI/blob/main/docs/BUILD.md).
+- [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools).
+- [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery).
+
+Build `bpi-m4-spi-devel` before `bpi-m4-spi`.
+Board users install only the firmware and tools packages.
+The recovery package is built for `x86_64` and `aarch64`.
+It contains no vendor firmware or board backups.
+
+## Release versions
+
+COPR recipes use `%{bpi_recipe}`, a hash of the recipe files, and `%{?dist}`
+in `Release`. Kernel packages use the numeric
+`packaging/kernel-update-release` as the update revision.
+SPI packages use `git` and the 12-character Git revision from
+`source-revision`. Keep these schemes when you edit a SPEC.
 
 ## Update inputs
 

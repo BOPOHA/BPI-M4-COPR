@@ -1,5 +1,8 @@
 # External kernel modules
 
+License: BPI-M4 As-Is Noncommercial License, version 1.
+See [licenses/As-Is-Noncommercial.txt](../licenses/As-Is-Noncommercial.txt).
+
 Native COPR kernel builds provide a development RPM for the exact kernel ABI.
 Cross builds omit it because their executable helpers target the build host.
 

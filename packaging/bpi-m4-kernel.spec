@@ -29,9 +29,9 @@ Source99: bpi-build-id
 %endif
 %global bpi_kernel_release %{version}-%{bpi_kernel_base}
 Release: %{bpi_update_release}%{?dist}
-%global bpi_artifact_dir /usr/lib/bpi-m4/kernels/%{bpi_kernel_release}
-%global bpi_doc_dir /usr/share/doc/%{name}/%{bpi_kernel_release}
-%global bpi_license_dir /usr/share/licenses/%{name}/%{bpi_kernel_release}
+%global bpi_artifact_dir %{_prefix}/lib/bpi-m4/kernels/%{bpi_kernel_release}
+%global bpi_doc_dir %{_datadir}/doc/%{name}/%{bpi_kernel_release}
+%global bpi_license_dir %{_datadir}/licenses/%{name}/%{bpi_kernel_release}
 %global bpi_localversion LOCALVERSION=
 %if %{with cross}
 %global bpi_cross CROSS_COMPILE=aarch64-linux-gnu-
@@ -94,7 +94,7 @@ Requires(post): coreutils
 
 %description
 Linux and its exact matching modules, with source-prepared RTD1395 board ports.
-Boot artifacts form an immutable versioned bundle under /usr/lib/bpi-m4.
+Boot artifacts form an immutable versioned bundle under %{_prefix}/lib/bpi-m4.
 The transaction selects it through extlinux. Installation never writes SPI,
 the FAT boot partition or eMMC, or reboots the device.
 
@@ -162,10 +162,10 @@ test "$required_failed" = 0
 
 %install
 set -eo pipefail
-mkdir -p "%{buildroot}/usr/lib"
+mkdir -p "%{buildroot}%{_prefix}/lib"
 ln -s usr/lib "%{buildroot}/lib"
 make %{bpi_make_args} modules_install INSTALL_MOD_PATH="%{buildroot}" DEPMOD=true
-modules="%{buildroot}/usr/lib/modules/%{bpi_kernel_release}"
+modules="%{buildroot}%{_prefix}/lib/modules/%{bpi_kernel_release}"
 rm -f "$modules/build" "$modules/source"
 depmod -b "%{buildroot}" "%{bpi_kernel_release}"
 rm "%{buildroot}/lib"
@@ -190,7 +190,7 @@ install -Dpm644 COPYING "%{buildroot}%{bpi_license_dir}/COPYING"
 install -Dpm644 bpi-m4-kernel-inputs/provenance.json "%{buildroot}%{bpi_doc_dir}/provenance.json"
 
 %if %{without cross}
-devel="%{buildroot}/usr/src/kernels/%{bpi_kernel_release}"
+devel="%{buildroot}%{_usrsrc}/kernels/%{bpi_kernel_release}"
 mkdir -p "$devel"
 # Preserve all Kbuild/Makefiles and headers, including internal board-driver headers.
 find . -type f \( -name Makefile -o -name 'Makefile.*' -o -name Kbuild -o -name 'Kbuild.*' -o -name '*.h' -o -name '*.lds' -o -name '*.lds.S' \) -print0 | tar --null -T - -cf - | tar -C "$devel" -xf -
@@ -200,7 +200,7 @@ cp -a arch/arm64/include "$devel/arch/arm64/"
 mkdir -p "$devel/arch/arm64/tools"
 cp -a arch/arm64/tools/. "$devel/arch/arm64/tools/"
 cp -a .config Module.symvers "$devel/"
-ln -s "/usr/src/kernels/%{bpi_kernel_release}" "$modules/build"
+ln -s "%{_usrsrc}/kernels/%{bpi_kernel_release}" "$modules/build"
 %endif
 
 %check
@@ -211,7 +211,7 @@ test "$(fdtget -t x "%{buildroot}%{bpi_artifact_dir}/board.dtb" /reserved-memory
 test "$(make -s %{bpi_make_args} kernelrelease)" = "%{bpi_kernel_release}"
 grep -Fq rtl8169_soc_driver System.map
 dest="%{buildroot}%{bpi_artifact_dir}"
-modules="%{buildroot}/usr/lib/modules/%{bpi_kernel_release}"
+modules="%{buildroot}%{_prefix}/lib/modules/%{bpi_kernel_release}"
 mapfile -d '' built_modules < <(find "$modules" -type f -name '*.ko' -print0)
 test "${#built_modules[@]}" -gt 0
 test -s "$modules/kernel/drivers/mtd/spi-nor/controllers/rtd1395-sfc.ko"
@@ -242,16 +242,16 @@ test "$(fdtget -t s arch/arm64/boot/dts/realtek/bpi-m4-fc.dtb /chosen bananapi,b
 smoke=$(mktemp -d)
 printf 'obj-m := smoke.o\n' >"$smoke/Makefile"
 printf '#include <linux/module.h>\nstatic int __init smoke_init(void) { return 0; }\nstatic void __exit smoke_exit(void) {}\nmodule_init(smoke_init); module_exit(smoke_exit);\nMODULE_LICENSE("GPL");\n' >"$smoke/smoke.c"
-make -C "%{buildroot}/usr/src/kernels/%{bpi_kernel_release}" %{bpi_make_args} M="$smoke" modules
+make -C "%{buildroot}%{_usrsrc}/kernels/%{bpi_kernel_release}" %{bpi_make_args} M="$smoke" modules
 test "$(modinfo -F vermagic "$smoke/smoke.ko" | cut -d ' ' -f1)" = '%{bpi_kernel_release}'
-test -f "%{buildroot}/usr/src/kernels/%{bpi_kernel_release}/drivers/mmc/core/card.h"
+test -f "%{buildroot}%{_usrsrc}/kernels/%{bpi_kernel_release}/drivers/mmc/core/card.h"
 rm -rf "$smoke"
 %endif
 
 %files
-/usr/lib/modules/%{bpi_kernel_release}
+%{_prefix}/lib/modules/%{bpi_kernel_release}
 %if %{without cross}
-%exclude /usr/lib/modules/%{bpi_kernel_release}/build
+%exclude %{_prefix}/lib/modules/%{bpi_kernel_release}/build
 %endif
 %{bpi_artifact_dir}
 %doc %{bpi_doc_dir}
@@ -259,8 +259,8 @@ rm -rf "$smoke"
 
 %if %{without cross}
 %files devel
-/usr/src/kernels/%{bpi_kernel_release}
-/usr/lib/modules/%{bpi_kernel_release}/build
+%{_usrsrc}/kernels/%{bpi_kernel_release}
+%{_prefix}/lib/modules/%{bpi_kernel_release}/build
 %endif
 
 %post -p /bin/bash
@@ -269,7 +269,7 @@ mkdir -p /run/bpi-m4-kernel-updates
 printf '%%s\n' "$PPID" >/run/bpi-m4-kernel-updates/installing-%{bpi_kernel_release}
 
 %posttrans -p /bin/bash
-/usr/sbin/bpi-m4-bootctl add '%{bpi_kernel_release}'
+%{_sbindir}/bpi-m4-bootctl add '%{bpi_kernel_release}'
 status=$?
 rm -f /run/bpi-m4-kernel-updates/installing-%{bpi_kernel_release}
 exit "$status"
@@ -281,4 +281,8 @@ marker=/run/bpi-m4-kernel-updates/installing-%{bpi_kernel_release}
 if [[ $1 -gt 0 && -f $marker && $(cat "$marker") == "$PPID" ]]; then
     exit 0
 fi
-/usr/sbin/bpi-m4-bootctl remove '%{bpi_kernel_release}'
+%{_sbindir}/bpi-m4-bootctl remove '%{bpi_kernel_release}'
+
+%changelog
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 7.3.5-26
+- Build the Server and Media kernel bundles from pinned Linux 7.3.5.

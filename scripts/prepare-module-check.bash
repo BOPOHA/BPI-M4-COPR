@@ -9,7 +9,8 @@ work="$repo/work/rpms/module-checks"
 ./scripts/clean-rpm-work.bash "$work"
 ./scripts/prepare-kernel-devel.bash inputs.module-check.json "$work"
 cp "$work/SOURCES/kernel-devel-input.json" "$work/SOURCES/module-check-input.json"
-id=$({ sha256sum packaging/bpi-m4-module-checks.spec scripts/prepare-module-check.bash scripts/prepare-kernel-devel.bash "$work/SOURCES/module-check-input.json"; } | sha256sum)
+cp licenses/GPL-2.0.txt "$work/SOURCES/GPL-2.0.txt"
+id=$({ sha256sum packaging/bpi-m4-module-checks.spec scripts/prepare-module-check.bash scripts/prepare-kernel-devel.bash "$work/SOURCES/module-check-input.json" "$work/SOURCES/GPL-2.0.txt"; } | sha256sum)
 ./scripts/build-srpm.bash "$repo/packaging/rpkg.conf" "$repo/packaging/bpi-m4-module-checks.spec" "$work" "${id:0:12}" server 1
 mkdir -p out/srpms
 srpms=("$work/srpm-result/"*.src.rpm)

@@ -2,7 +2,7 @@ Name: bpi-m4-board-support
 Version: 2
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 9.%{bpi_recipe}.bpi_m4.fc45
+Release: 10.%{bpi_recipe}.bpi_m4%{?dist}
 Summary: Configuration and documentation for the original Banana Pi M4
 License: GPL-2.0-or-later
 Source0: bpi-m4-board-support.tar.gz
@@ -104,25 +104,29 @@ cp -a payload/. "%{buildroot}/"
 %systemd_postun bpi-m4-desktop@.service
 
 %files
-%config(noreplace) /etc/ssh/sshd_config.d/10-bpi-m4.conf
-%config(noreplace) /etc/modprobe.d/bpi-m4-peripherals.conf
-%doc /usr/share/doc/bpi-m4/first-boot.md
-%doc /usr/share/doc/bpi-m4/provenance.json
-%license /usr/share/licenses/bpi-m4-board-support/COPYING
+%config(noreplace) %{_sysconfdir}/ssh/sshd_config.d/10-bpi-m4.conf
+%config(noreplace) %{_sysconfdir}/modprobe.d/bpi-m4-peripherals.conf
+%doc %{_datadir}/doc/bpi-m4/first-boot.md
+%doc %{_datadir}/doc/bpi-m4/provenance.json
+%license %{_datadir}/licenses/bpi-m4-board-support/COPYING
 
 %files -n bpi-m4-media-support
-%config(noreplace) /etc/modprobe.d/bpi-m4-media.conf
-/usr/bin/bpi-m4-hdmi-start
+%config(noreplace) %{_sysconfdir}/modprobe.d/bpi-m4-media.conf
+%{_bindir}/bpi-m4-hdmi-start
 %{_unitdir}/bpi-m4-hdmi.service
-%doc /usr/share/doc/bpi-m4/media-firmware.md
+%doc %{_datadir}/doc/bpi-m4/media-firmware.md
 
 %files -n bpi-m4-media
 
 %files -n bpi-m4-meta-xfce
-/usr/bin/bpi-m4-wayland-session
-/usr/libexec/bpi-m4-image-setup
+%{_bindir}/bpi-m4-wayland-session
+%{_libexecdir}/bpi-m4-image-setup
 %{_unitdir}/bpi-m4-desktop@.service
 %{_presetdir}/10-bpi-m4-xfce.preset
-/usr/share/bpi-m4/xfce
-/usr/share/wayland-sessions/bpi-m4-xfce.desktop
-%doc /usr/share/doc/bpi-m4/desktop.md
+%{_datadir}/bpi-m4/xfce
+%{_datadir}/wayland-sessions/bpi-m4-xfce.desktop
+%doc %{_datadir}/doc/bpi-m4/desktop.md
+
+%changelog
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 2-10
+- Keep board configuration, Media support, and the optional Xfce metapackage.

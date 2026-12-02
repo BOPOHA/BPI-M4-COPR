@@ -3,9 +3,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from tests.test_sd_cmd25 import HARNESS
+from tests.harness.sd_cmd25 import HARNESS
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 def fast_harness(source):

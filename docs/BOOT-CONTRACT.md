@@ -1,5 +1,8 @@
 # Boot contract
 
+License: BPI-M4 As-Is Noncommercial License, version 1.
+See [licenses/As-Is-Noncommercial.txt](../licenses/As-Is-Noncommercial.txt).
+
 The board is a Banana Pi BPI-M4 / RTD1395 with 2 GiB RAM.
 BOPOHA SPI runs one U-Boot. It loads Linux, DTB, and initramfs from SD.
 Linux runs the initramfs and mounts the SD root filesystem.

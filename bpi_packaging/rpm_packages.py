@@ -3,14 +3,13 @@ import argparse
 import gzip
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import tarfile
 
-from .common import ROOT, fetch, run, sha, verify_rpm, write_json
+from .common import ROOT, FEDORA_FPR, LINUX_FPR, fetch, run, sha, verify_rpm, write_json
 from .inputs import fedora_key_input, linux_key_input, verify_linux
 
 SPECS = ROOT/'packaging'
@@ -34,7 +33,17 @@ def recipe_files(*paths):
                   ROOT/'packaging/keys/RPM-GPG-KEY-fedora-45-primary'])
     for name in paths:
         path = ROOT/name
-        files.extend(p for p in path.rglob('*') if p.is_file() and '__pycache__' not in p.parts) if path.is_dir() else files.append(path)
+        if not path.is_dir():
+            files.append(path)
+            continue
+        try:
+            tracked = run(['git', '-C', ROOT, 'ls-files', '-z', '--',
+                           str(path.relative_to(ROOT))], capture=True).stdout
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            files.extend(p for p in path.rglob('*') if p.is_file()
+                         and '__pycache__' not in p.parts)
+        else:
+            files.extend(ROOT/p for p in tracked.split('\0') if p)
     return files
 
 
@@ -136,6 +145,8 @@ def prepare_board():
 def prepare_kernel(profile):
     name = 'kernel' if profile == 'server' else 'kernel-media'
     lock = json.loads((ROOT/'inputs.kernel.lock.json').read_text())
+    if lock['kernel'].get('signer') != LINUX_FPR:
+        raise ValueError('Kernel lock signer does not match the pinned Linux trust anchor')
     inputs = {'kernel':lock['kernel'], 'profile':profile}
     inputs['boot_mode'] = 'spi'
     expected = identity(inputs, recipe_files(
@@ -198,7 +209,8 @@ def prepare_codecs():
     write_json(tree/'provenance.json', dict(metadata, identity=expected))
     tar_tree(tree, work/'SOURCES/bpi-m4-codec-inputs.tar.gz')
     shutil.copy2(source, work/'SOURCES'/source.name)
-    return srpm_build(name, work, 'bpi-m4-native-codecs.spec', expected, metadata)
+    return srpm_build(name, work, 'bpi-m4-native-codecs.spec', expected, metadata,
+                      version=lock['version'])
 
 
 # Declared Fedora runtime RPMs for the small initramfs; extracted only in the COPR buildroot.
@@ -210,10 +222,13 @@ def prepare_sd_boot():
     lock = json.loads((ROOT/'inputs.initramfs.lock.json').read_text())
     runtime = [p for p in lock['packages'] if
                re.match(r'(.+?)-[0-9]', p['filename'])[1] in INITRAMFS_PACKAGES]
+    for package in runtime:
+        if package.get('arch') != 'aarch64' or package.get('signer') != FEDORA_FPR:
+            raise ValueError('Initramfs RPM is not a Fedora-signed aarch64 input')
     expected = identity({'runtime_rpms':runtime, 'boot_mode':'spi'}, recipe_files(
         'packaging/bpi-m4-sd-boot.spec', 'scripts/bpi-m4-bootctl', 'scripts/bpi-m4-mode',
-        'src/initramfs/init-sd', 'src/initramfs/sd-root.bash', 'bpi_packaging/sd_boot.py', 'bpi_packaging/initramfs.py',
-        'bpi_packaging/rpm_extract.py', 'docs/KERNEL-UPDATES.md', 'docs/MODES.md', 'licenses/GPL-2.0.txt'))
+        'src/initramfs/init-sd', 'src/initramfs/sd-root.bash', 'bpi_packaging/initramfs.py',
+        'docs/KERNEL-UPDATES.md', 'docs/MODES.md', 'licenses/GPL-2.0.txt'))
     fedora_key = fedora_key_input()
     work = fresh_workspace('sd-boot')
     tree = work/'prepared/bpi-m4-sd-boot-inputs'
@@ -222,7 +237,7 @@ def prepare_sd_boot():
         verify_rpm(path, fedora_key)
         copy_file(path, tree, 'runtime-rpms/'+package['filename'])
     for relative in ('bpi_packaging/__init__.py', 'bpi_packaging/common.py',
-                     'bpi_packaging/rpm_extract.py', 'bpi_packaging/initramfs.py', 'bpi_packaging/sd_boot.py',
+                     'bpi_packaging/initramfs.py',
                      'src/initramfs/init-sd', 'src/initramfs/sd-root.bash', 'scripts/bpi-m4-bootctl', 'scripts/bpi-m4-mode',
                      'docs/KERNEL-UPDATES.md', 'docs/MODES.md', 'licenses/GPL-2.0.txt'):
         copy_file(ROOT/relative, tree, relative)
@@ -247,7 +262,7 @@ def prepare_firmware():
 
 def prepare_checks():
     paths = ('Makefile', 'bpi_packaging', 'src/linux', 'src/initramfs', 'patches/linux',
-             'packaging', 'scripts', 'tests', 'docs', 'licenses', 'config',
+             'packaging', 'scripts', 'tests', 'config', 'licenses/GPL-2.0.txt',
              'inputs.kernel.lock.json', 'inputs.initramfs.lock.json', 'inputs.media-codecs.lock.json')
     files = recipe_files(*paths)
     expected = identity({}, files)

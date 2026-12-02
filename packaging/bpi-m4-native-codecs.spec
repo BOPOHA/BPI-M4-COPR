@@ -5,7 +5,7 @@ Name: bpi-m4-native-codecs
 Version: 9.0.2
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 6.%{bpi_recipe}.bpi_m4.fc45
+Release: 7.%{bpi_recipe}.bpi_m4%{?dist}
 Summary: Private ARM native video decoders for BPI-M4 playback
 License: LGPL-2.1-or-later AND GPL-2.0-or-later
 URL: https://ffmpeg.org/
@@ -56,7 +56,7 @@ strip_tool=strip
   --sysroot="$sysroot" \
   --extra-cflags=-mcpu=cortex-a53 \
   --extra-ldflags="-L$sysroot/usr/lib64 -fno-link-libatomic -Wl,--fix-cortex-a53-843419,-z,defs" \
-  --prefix=/usr --libdir=/usr/lib64/bpi-m4-codecs --disable-autodetect \
+  --prefix=%{_prefix} --libdir=%{_libdir}/bpi-m4-codecs --disable-autodetect \
   --disable-doc --disable-programs --disable-static --enable-shared \
   --disable-avformat --disable-avdevice --disable-avfilter --disable-swresample \
   --disable-swscale --disable-network --disable-encoders
@@ -64,11 +64,11 @@ strip_tool=strip
 $strip_tool --strip-unneeded libavcodec/libavcodec.so.63
 
 %install
-install -Dpm755 bpi-build/libavcodec/libavcodec.so.63 "%{buildroot}/usr/lib64/bpi-m4-codecs/libavcodec.so.63"
-install -Dpm755 bpi-m4-codec-inputs/bpi-m4-play "%{buildroot}/usr/bin/bpi-m4-play"
-install -Dpm644 bpi-m4-codec-inputs/provenance.json "%{buildroot}/usr/share/doc/%{name}/provenance.json"
-install -Dpm644 bpi-m4-codec-inputs/MEDIA-CODECS.md "%{buildroot}/usr/share/doc/%{name}/MEDIA-CODECS.md"
-install -Dpm644 COPYING.LGPLv2.1 "%{buildroot}/usr/share/licenses/%{name}/COPYING.LGPLv2.1"
+install -Dpm755 bpi-build/libavcodec/libavcodec.so.63 "%{buildroot}%{_libdir}/bpi-m4-codecs/libavcodec.so.63"
+install -Dpm755 bpi-m4-codec-inputs/bpi-m4-play "%{buildroot}%{_bindir}/bpi-m4-play"
+install -Dpm644 bpi-m4-codec-inputs/provenance.json "%{buildroot}%{_datadir}/doc/%{name}/provenance.json"
+install -Dpm644 bpi-m4-codec-inputs/MEDIA-CODECS.md "%{buildroot}%{_datadir}/doc/%{name}/MEDIA-CODECS.md"
+install -Dpm644 COPYING.LGPLv2.1 "%{buildroot}%{_datadir}/licenses/%{name}/COPYING.LGPLv2.1"
 
 %check
 for flag in 'CONFIG_GPL 0' 'CONFIG_NONFREE 0' 'HAVE_NEON 1' 'CONFIG_H264_DECODER 1' 'CONFIG_HEVC_DECODER 1' 'HAVE_THREADS 1'; do
@@ -86,7 +86,11 @@ write_json(root/'usr/share/doc/bpi-m4-native-codecs/abi-audit.json',
 PYCODE
 
 %files
-/usr/lib64/bpi-m4-codecs
-/usr/bin/bpi-m4-play
-%doc /usr/share/doc/%{name}
-%license /usr/share/licenses/%{name}
+%{_libdir}/bpi-m4-codecs
+%{_bindir}/bpi-m4-play
+%doc %{_datadir}/doc/%{name}
+%license %{_datadir}/licenses/%{name}
+
+%changelog
+* Wed Dec 02 2026 Anatolii Vorona <vorona.tolik@gmail.com> - 9.0.2-7
+- Package the private software decoder and ABI checks.
