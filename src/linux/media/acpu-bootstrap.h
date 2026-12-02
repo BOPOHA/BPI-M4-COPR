@@ -13,6 +13,11 @@
 #define ACPU_BOOT_FAILED 0x4641494c
 #define ACPU_BOOT_WORDS 128
 
+/* The vendor RAM entry jumps to the checked program at 0xafdfe000. */
+static const u32 acpu_boot_jump_words[] = {
+ 0x3c08afdf, 0x3508e000, 0x01000008, 0,
+};
+
 struct acpu_boot_slot {
  u32 destination, source;
  const u32 *words;

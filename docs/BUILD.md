@@ -115,8 +115,9 @@ copy. It waits for the Linux acknowledgement before entering audio firmware.
 `startup-provenance.json` records the reference sources.
 
 The MD normal-RAM copy test checks queue completion and data. An MD read from
-the low ROM window is not used to approve ACPU instructions. The ISO ROM jump
-register selects the reserved startup program. Keep startup explicit and retain
+the low ROM window is not used to approve ACPU instructions. The driver keeps the vendor entry at `0xa0002000`. A bounded MD transfer puts
+its short jump in reserved low DDR. The jump enters the checked startup program.
+Linux approves audio firmware only after the MIPS verification handshake. Keep startup explicit and retain
 all resources until a physical cold boot after an uncertain result.
 Check ACPU reset release at CRT offset `0x4`, bit 0, before enabling its clock
 at offset `0x10`, bit 4. Preserve all other reset and clock bits.

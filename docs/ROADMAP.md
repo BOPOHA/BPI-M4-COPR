@@ -24,7 +24,8 @@ The next driver uses a checked MIPS startup program in reserved firmware RAM.
 The ACPU must verify the low instructions before Linux permits firmware entry.
 Driver 1-2 passes Linux startup-program readback, but the ACPU status stays zero
 after clock enable. The next driver checks the separate ACPU reset bit and adds
-a first-instruction status marker. HDMI and RPC checks remain pending.
+a first-instruction status marker. It keeps the fixed vendor entry address and
+jumps from there to the checked startup program. HDMI and RPC checks remain pending.
 Media startup remains explicit until the board tests pass. Do not unload or
 restart ACPU firmware after failed startup. Use a physical cold boot.
 Record test results without board identities or private storage data.

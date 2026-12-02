@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def program(name):
-    source = (ROOT/'src/linux/media/acpu-start.h').read_text()
+    source = (ROOT/'src/linux/media/acpu-start.h').read_text() + (ROOT/'src/linux/media/acpu-bootstrap.h').read_text()
     body = re.search(r'\b'+name+r'\[\] = \{(.*?)\};', source, re.S)[1]
     body = re.sub(r'/\*.*?\*/', '', body, flags=re.S)
     return [int(word.strip(), 0) for word in body.split(',') if word.strip()]
@@ -305,6 +305,11 @@ int main(void) {
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-Wno-unused-function', '-o', work/'rom-test', c], check=True)
             subprocess.run([work/'rom-test'], check=True)
 
+    def test_fixed_vendor_entry_reaches_the_checked_startup_program(self):
+        cpu = Mips(0xa0002000, program('acpu_boot_jump_words'))
+        self.assertEqual(cpu.leave(), 0xafdfe000)
+        self.assertLessEqual(len(program('acpu_boot_jump_words'))*4, 0x1000)
+
     def test_mips_bootstrap_verifies_copies_and_waits_for_linux(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
@@ -313,7 +318,7 @@ int main(void) {
                          'typedef uint32_t u32;\n#define ARRAY_SIZE(a) (sizeof(a)/sizeof(a[0]))\n'
                          +(ROOT/'src/linux/media/acpu-start.h').read_text()
                          +(ROOT/'src/linux/media/acpu-bootstrap.h').read_text()
-                         +'int main(void) { u32 words[128]; size_t n=acpu_boot_program(words); '
+                         +'int main(void) { u32 words[128]; size_t n=acpu_boot_program(words); (void)acpu_boot_jump_words; '
                          'for(size_t i=0;i<n;i++) printf("%08x\\n",words[i]); return 0; }\n')
             subprocess.run(['cc','-Wall','-Werror','-o',work/'bootstrap',c],check=True)
             result = subprocess.check_output([work/'bootstrap'],text=True)

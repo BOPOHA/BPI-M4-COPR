@@ -72,7 +72,7 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +726,244 @@
+@@ -710,6 +726,249 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -125,11 +125,16 @@ Original source copyright and license notices are retained.
 +  for (j = 0; j < slot->count; j++)
 +   if (be32_to_cpu(readl(acpu->bootstrap + slot->source + j * 4)) != slot->words[j]) return -EIO;
 + }
-+ jump = ACPU_BOOT_ADDRESS | 0xa0000000;
++ /* Keep the fixed vendor RAM entry. Its jump enters the checked program. */
++ for (i = 0; i < ARRAY_SIZE(acpu_boot_jump_words); i++)
++  ((__be32 *)md.buffer)[i] = cpu_to_be32(acpu_boot_jump_words[i]);
++ ret = acpu_md_copy(acpu, &md, 0x2000, md.dma, sizeof(acpu_boot_jump_words));
++ if (ret) return ret;
++ jump = 0xa0002000;
 + ret = regmap_write(iso, 0x1c, jump);
 + if (ret) return ret;
 + ret = regmap_read(iso, 0x1c, &jump);
-+ if (ret || jump != (ACPU_BOOT_ADDRESS | 0xa0000000)) return ret ?: -EIO;
++ if (ret || jump != 0xa0002000) return ret ?: -EIO;
 + dev_info(acpu->dev, "ACPU startup program prepared in reserved firmware RAM\n");
 + return 0;
 +}
@@ -317,7 +322,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +1041,9 @@
+@@ -787,7 +1046,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -328,7 +333,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -807,21 +1063,38 @@
+@@ -807,21 +1068,38 @@
  		return ret;
  
  
