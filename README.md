@@ -3,12 +3,17 @@
 RPM sources and COPR build configuration for the Banana Pi BPI-M4 / RTD1395.
 Packages target Fedora 45 aarch64 and the BOPOHA Linux 7.x SD boot path.
 
+HDMI display, USB mouse input, and HDMI audio work on the 2 GiB DDR4 board.
+Desktop rendering and video decoding use the CPU.
+
 | Repository | Product |
 | --- | --- |
 | [COPR](https://github.com/BOPOHA/BPI-M4-COPR) | Kernel, initramfs, board support, and optional Media packages. |
 | [IMAGE](https://github.com/BOPOHA/BPI-M4-IMAGE) | Fedora SD image from published RPMs. |
 | [SPI](https://github.com/BOPOHA/BPI-M4-SPI) | SPI firmware and programming instructions. |
 | [SPI-tools](https://github.com/BOPOHA/BPI-M4-SPI-tools) | Static SPI updater. |
+| [SPI-recovery](https://github.com/BOPOHA/BPI-M4-SPI-recovery) | USB SPI recovery tool for the host computer. |
+| [binaries](https://github.com/BOPOHA/BPI-M4-binaries) | Vendor recovery inputs and source records. |
 
 ## Install
 
@@ -59,7 +64,7 @@ See [build and release maintenance](docs/BUILD.md).
 
 ## Use and support
 
-See the [roadmap](docs/ROADMAP.md) for work and test requirements.
+See [support status](docs/ROADMAP.md) for tested functions and open work.
 
 - [First boot and SD expansion](docs/FIRST-BOOT.md).
 - [Kernel updates and fallback selection](docs/KERNEL-UPDATES.md).
@@ -72,8 +77,9 @@ See the [roadmap](docs/ROADMAP.md) for work and test requirements.
 - [Boot NOR interface](docs/SPI-NOR.md).
 - [Boot contract](docs/BOOT-CONTRACT.md).
 
-For a support report, include the running kernel, installed package versions,
-selected mode, device mapping, and relevant error messages.
+Report faults through [GitHub Issues](https://github.com/BOPOHA/BPI-M4-COPR/issues).
+Include the running kernel, package versions, selected mode, device mapping,
+and error messages. Run `make test` before you submit a code change.
 Do not publish private chip captures or storage identities.
 
 `make clean` removes `cache/`, `work/`, `out/`, and Python bytecode.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: (GPL-2.0-or-later OR BSD-2-Clause)
-/* Media-only additions, after the unchanged PoC peripheral imports. */
+/* Media memory and ACPU resources. */
 / {
     chosen { bananapi,boot-profile = "media"; };
     reserved-memory {

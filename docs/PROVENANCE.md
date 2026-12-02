@@ -24,6 +24,12 @@ Retained import revisions, hashes, and vendor notices are stored beside the sour
 Both USB reference patches are required build inputs.
 Automated controller harnesses are maintained in `tests/`.
 
+The Media startup code keeps the vendor entry at `0xa0002000`.
+MD installs the entry jump. A MIPS program in reserved firmware RAM copies
+and checks the low DDR instructions before Linux permits firmware entry.
+Startup enables CRT clock bit 4 at offset `0x10` after the secure handoff.
+The reference files and hashes are in `src/linux/media/startup-provenance.json`.
+
 ## Release inputs
 
 Linux sources and signatures are pinned in `inputs.kernel.lock.json`.

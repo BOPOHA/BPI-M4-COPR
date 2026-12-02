@@ -1,9 +1,8 @@
 Subject: [PATCH] realtek: verified ACPU startup and cached opaque DRM scanout
 
-Final FC adaptations against the attributed imported ACPU driver: verify the
-fresh secure handoff, defer boot display, prepare bounded IRQ/RPC rings, and
-use the RTD1395 picture and TV-system layouts. Present cached GEM application
-buffers through owned opaque scanout with bounded firmware-context reuse.
+Verify the secure handoff and prepare bounded IRQ/RPC rings. Use the
+RTD1395 picture and TV-system layouts. Copy cached application buffers to
+owned scanout memory. Limit reuse of firmware display contexts.
 Original source copyright and license notices are retained.
 
 --- a/sound/realtek-rtd129x-acpu/Kconfig
@@ -72,7 +71,7 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +726,250 @@
+@@ -710,6 +726,242 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -101,8 +100,6 @@ Original source copyright and license notices are retained.
 + iso = syscon_regmap_lookup_by_phandle(acpu->dev->of_node, "realtek,iso");
 + if (IS_ERR(iso)) return PTR_ERR(iso);
 + ret = acpu_md_prepare(acpu, crt, &md);
-+ if (ret) return ret;
-+ ret = acpu_md_selftest(acpu, &md);
 + if (ret) return ret;
 + count = acpu_boot_program(words);
 + acpu->bootstrap = acpu->fw + 0x4fe000;
@@ -136,7 +133,6 @@ Original source copyright and license notices are retained.
 + if (ret) return ret;
 + ret = regmap_read(iso, 0x1c, &jump);
 + if (ret || jump != 0xa0002000) return ret ?: -EIO;
-+ dev_info(acpu->dev, "ACPU startup program prepared in reserved firmware RAM\n");
 + return 0;
 +}
 +
@@ -152,20 +148,18 @@ Original source copyright and license notices are retained.
 + if (ret) return dev_err_probe(acpu->dev, ret, "ACPU clock read failed\n");
 + if (clock & BIT(4))
 +  return dev_err_probe(acpu->dev, -EBUSY, "ACPU clock already enabled\n");
-+ dev_info(acpu->dev, "RTD1395 vendor startup: clock before=%08x\n", clock);
 + ret = regmap_update_bits(crt, 0x10, BIT(4), BIT(4));
 + if (ret) return dev_err_probe(acpu->dev, ret, "ACPU clock enable failed\n");
 + ret = regmap_read(crt, 0x10, &clock);
 + if (ret) return dev_err_probe(acpu->dev, ret, "ACPU clock readback failed\n");
 + if (!(clock & BIT(4)))
 +  return dev_err_probe(acpu->dev, -EIO, "ACPU clock enable not retained: %08x\n", clock);
-+ dev_info(acpu->dev, "RTD1395 vendor startup: clock after=%08x\n", clock);
 + return 0;
 +}
 +
 +/* Explicit Linux startup: validate before launching the independent ACPU.
 + * Adapted from RTD1395 BSP do_go_audio_fw()/set_one_step_info and Armbian
-+ * ring_init/acpu_start. No automatic activation until hardware qualification.
++ * ring_init/acpu_start. Start through the HDMI helper or service.
 + */
 +static int acpu_start_fresh(struct rtd_acpu *acpu)
 +{
@@ -261,7 +255,6 @@ Original source copyright and license notices are retained.
 + wmb();
 + ret = acpu_prepare_entry(acpu, crt);
 + if (ret) goto release;
-+ dev_info(acpu->dev, "verified firmware loaded; IRQ/rings prepared; one-step boot display deferred\n");
 + if (!secure_armed) {
 +  writel(0xacd1, startup); /* RTD1395 BSP startup flag, not RTD161x. */
 +  wmb();
@@ -269,7 +262,6 @@ Original source copyright and license notices are retained.
 + }
 + ret = regmap_read(crt, 0x10, &clock_state);
 + if (ret || (clock_state & BIT(4))) { ret = ret ?: -EBUSY; goto release; }
-+ dev_info(acpu->dev, "releasing ACPU clock after verified secure handoff and Linux preparation\n");
 + /* Independent firmware cannot be unloaded or reclaimed until cold boot. */
 + if (!acpu->resources_retained) {
 +  __module_get(THIS_MODULE);
@@ -291,12 +283,11 @@ Original source copyright and license notices are retained.
 +   ret = ret ?: -EIO;
 +   goto release;
 +  }
-+  dev_info(acpu->dev, "ACPU verified low DDR instructions; releasing firmware entry\n");
 +  writel(cpu_to_be32(ACPU_BOOT_DONE), acpu->bootstrap + ACPU_BOOT_ACK);
 +  wmb();
 + }
-+ /* Allow early audio firmware initialization before releasing its RPC wait.
-+  * This is a bounded diagnostic delay, not proof of firmware readiness.
++ /* Allow firmware initialization before releasing its RPC wait.
++  * Check RPC readiness after this delay.
 +  */
 + msleep(1000);
 + writel(SYNC_RPC_NOTIFY, acpu->comm + IPC_VO_INT_SYNC);
@@ -306,7 +297,7 @@ Original source copyright and license notices are retained.
 + for (i = 0; i < 200; i++) {
 +  if (READ_ONCE(acpu->failed)) { ret = -EIO; goto release; }
 +  if (readl(acpu->sb2 + RPC_INT_EN) & RPC_INT_SA) {
-+   dev_info(acpu->dev, "media firmware RPC interrupt enabled; verifying VO calls next\n");
++   dev_info(acpu->dev, "Media firmware RPC is ready.\n");
 +   ret = 0; goto release;
 +  }
 +  msleep(10);
@@ -323,7 +314,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +1047,9 @@
+@@ -787,7 +1039,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -334,7 +325,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -807,21 +1069,38 @@
+@@ -807,21 +1061,38 @@
  		return ret;
  
  

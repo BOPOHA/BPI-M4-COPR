@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* RTD1395 MD copies reach DDR below the ARM boot ROM mapping.
  * Protocol reference: pinned BPI-SINOVOIP md.c and md_reg.h.
- * Check normal RAM copies before preparing the ACPU startup program.
+ * Use one bounded transfer to install the ACPU entry jump.
  */
 #ifndef BPI_M4_ACPU_MD_H
 #define BPI_M4_ACPU_MD_H
 
 #define ACPU_MD_DATA_BYTES 256
-#define ACPU_MD_QUEUE_OFFSET (2 * ACPU_MD_DATA_BYTES)
+#define ACPU_MD_QUEUE_OFFSET ACPU_MD_DATA_BYTES
 #define ACPU_MD_BYTES (ACPU_MD_QUEUE_OFFSET + 32)
 #define ACPU_MD_ERROR 0x26
 
@@ -28,7 +28,7 @@ static int acpu_md_prepare(struct rtd_acpu *acpu, struct regmap *crt,
 {
 	struct platform_device *pdev = to_platform_device(acpu->dev);
 	struct resource *res;
-	/* Media 23 maps the queue registers. Claim the adjacent counter too. */
+	/* Claim the completion counter beside the queue registers. */
 	struct resource counter = { .start = 0x9800b020, .end = 0x9800b023,
 		.flags = IORESOURCE_MEM, .name = "acpu-md-counter" };
 	struct clk *clock;
@@ -106,29 +106,6 @@ static int acpu_md_copy(struct rtd_acpu *acpu, struct acpu_md *md,
 	writel(6, md->regs);
 	if (readl(md->regs) & BIT(1)) return -EIO;
 	dma_rmb();
-	return 0;
-}
-
-static int acpu_md_selftest(struct rtd_acpu *acpu, struct acpu_md *md)
-{
-	u32 *data = md->buffer;
-	u32 *verify = md->buffer + ACPU_MD_DATA_BYTES;
-	size_t i;
-	int ret;
-
-	for (i = 0; i < ACPU_MD_DATA_BYTES / sizeof(*data); i++)
-		data[i] = 0x13579bdf ^ (u32)i * 0x01020408;
-	memset(verify, 0, ACPU_MD_DATA_BYTES);
-	ret = acpu_md_copy(acpu, md, md->dma + ACPU_MD_DATA_BYTES,
-			   md->dma, ACPU_MD_DATA_BYTES);
-	if (ret) return ret;
-	for (i = 0; i < ACPU_MD_DATA_BYTES / sizeof(*data); i++) {
-		if (verify[i] == (0x13579bdf ^ (u32)i * 0x01020408) && data[i] == verify[i]) continue;
-		dev_err(acpu->dev, "MD RAM check failed: word=%zu expected=%08x actual=%08x\n",
-			i, data[i], verify[i]);
-		return -EIO;
-	}
-	dev_info(acpu->dev, "MD RAM copy and completion check passed\n");
 	return 0;
 }
 

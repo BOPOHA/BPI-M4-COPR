@@ -26,8 +26,8 @@ Run commands manually in the board root terminal:
 
 ```sh
 dnf upgrade bpi-m4-sd-boot
-dnf install bpi-m4-media bpi-m4-media-firmware bpi-m4-media-support drm-utils
-bpi-m4-fetch-media-firmware
+dnf install bpi-m4-media bpi-m4-media-firmware bpi-m4-media-support
+  bpi-m4-fetch-media-firmware
 bpi-m4-mode media
 bpi-m4-bootctl verify
 ```

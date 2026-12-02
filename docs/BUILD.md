@@ -2,11 +2,9 @@
 
 COPR is the release build service for this repository.
 It pulls Git and creates the SRPM internally with method `make_srpm`.
-The native build chroot is `fedora-45-aarch64` in `vorona/bpi-m4`.
-The same project also builds the host recovery CLI for `x86_64`.
-`make configure` excludes `*-x86_64` for each board package.
-Keep this package limit when you change COPR source settings.
-A separate COPR project is not needed.
+Board packages use `fedora-45-aarch64` in `vorona/bpi-m4`.
+`make configure` excludes `*-x86_64` for board packages.
+The separate host recovery package uses both architectures.
 
 ## Configure sources
 
@@ -103,29 +101,11 @@ A successful build does not establish hardware behavior after a code change.
 Run compilation and release checks in COPR.
 `make clean` removes generated files and bytecode.
 
-Do not reuse a kernel revision after changing its recipe. Short kernel release
-names use that revision as the ABI identity. The manifest and package provenance
-retain the recipe ID. Keep the required Fedora options in both kernel profiles.
-
-The Media driver puts a MIPS startup program in the last 8 KiB of the reserved
-5 MiB firmware region. This area is beyond the firmware file. Linux checks the
-program and payload readback before clock release. The ACPU copies and verifies
-its low DDR instructions through the MIPS uncached mapping. It stops on a failed
-copy. It waits for the Linux acknowledgement before entering audio firmware.
-`startup-provenance.json` records the reference sources.
-
-The MD normal-RAM copy test checks queue completion and data. An MD read from
-the low ROM window is not used to approve ACPU instructions. The driver keeps the vendor entry at `0xa0002000`. A bounded MD transfer puts
-its short jump in reserved low DDR. The jump enters the checked startup program.
-Linux approves audio firmware only after the MIPS verification handshake. Keep startup explicit and retain
-all resources until a physical cold boot after an uncertain result.
-RTD1395 startup enables the ACPU clock at CRT offset `0x10`, bit 4, after
-the secure handoff. Preserve other clock bits. The RTD1395 Linux reset binding
-does not define an ACPU reset control. Do not write an inferred reset field.
-
-Driver-only Media updates use the current native development RPM. See
-[external kernel modules](KERNEL-DEVEL.md). These builds do not compile Linux.
-Build the driver before updating the support package dependency.
+Kernel revisions identify the ABI. Keep the required Fedora options in both
+profiles. Keep the tracing dependencies of BPF security support.
+Use a full kernel build for configuration or ABI changes.
+Use [driver-only updates](KERNEL-DEVEL.md) for ACPU module changes.
+See [source provenance](PROVENANCE.md) for the firmware startup references.
 
 If a successful RPM build is absent from current repository metadata, request
 repository regeneration and wait for publication:

@@ -143,7 +143,6 @@ bash scripts/kconfig/merge_config.sh -m .config "$port/fc.config"
 %if %{with media}
 printf '\n' >>"$board"
 cat "$inputs/src/linux/media/board-media.dtsi" >>"$board"
-bash scripts/kconfig/merge_config.sh -m .config "$inputs/src/linux/media/media.config"
 %else
 printf '\n' >>"$board"
 cat "$inputs/src/linux/board-server.dtsi" >>"$board"

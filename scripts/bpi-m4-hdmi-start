@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Start firmware only on request. Do not retry in the same boot.
 set -euo pipefail
-(( $# == 0 )) || { echo "Usage: sudo $0" >&2; exit 2; }
-(( EUID == 0 )) || { echo 'Run with sudo on the BPI-M4.' >&2; exit 1; }
+(( $# == 0 )) || { echo "Usage: $0" >&2; exit 2; }
+(( EUID == 0 )) || { echo 'Run in the BPI-M4 root terminal.' >&2; exit 1; }
 marker=/proc/device-tree/chosen/bananapi,media-startup
 if [[ ! -e /dev/dri/card0 && ! -d /sys/module/rtd129x_acpu ]]; then
     [[ -r $marker && $(tr -d '\0' < "$marker") == secure-armed-linux-test ]] || {
@@ -17,11 +17,10 @@ for (( attempt=0; attempt<30; attempt++ )); do
     if [[ -e /dev/dri/card0 ]]; then
         # Load playback explicitly after firmware and display startup.
         modprobe snd-rtd129x-hdmi
-        echo 'DRM card and HDMI audio module available.'
-        echo 'Player: sudo openvt -s -w -- bpi-m4-play /path/to/video'
+        echo 'HDMI display and audio are available.'
         exit 0
     fi
     sleep 1
 done
-echo 'No DRM card after 30 seconds. Capture dmesg; do not unload or retry firmware. A physical cold boot is required for another attempt.' >&2
+echo 'No DRM card after 30 seconds. Save dmesg output. Disconnect board power for a physical cold boot before another attempt.' >&2
 exit 1

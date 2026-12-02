@@ -2,7 +2,7 @@ Name: bpi-m4-media-firmware
 Version: 20190225
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 4.%{bpi_recipe}.bpi_m4.fc45
+Release: 5.%{bpi_recipe}.bpi_m4.fc45
 Summary: Explicit downloader for RTD1395 media firmware
 License: GPL-2.0-or-later
 Source0: bpi-m4-media-firmware-inputs.tar.gz

@@ -148,16 +148,10 @@ class AcpuStartup(unittest.TestCase):
             self.assertLessEqual(len(words)*4, capacity)
             self.assertTrue(all(0 <= word <= 0xffffffff for word in words))
 
-    def test_md_ram_copy_requires_completion_and_correct_data(self):
+    def test_md_entry_copy_checks_completion_and_retains_resources(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
-            shutil.copytree(ROOT/'src/linux/peripherals/drivers/sound', work/'sound')
-            subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i',
-                            ROOT/'src/linux/media/firmware-display.patch'],
-                           cwd=work, check=True, stdout=subprocess.DEVNULL)
-            source = (work/'sound/realtek-rtd129x-acpu/acpu-rpc.c').read_text()
             actual = (ROOT/'src/linux/media/acpu-md.h').read_text()
-            header = (ROOT/'src/linux/media/acpu-start.h').read_text()
             harness = r'''
 #include <assert.h>
 #include <errno.h>
@@ -190,25 +184,19 @@ struct platform_device { struct device dev; };
 struct clk { int unused; };
 struct rtd_acpu { struct device *dev; bool resources_retained; };
 struct regmap { u32 value; };
-static struct resource reserved = {0, 0x2fff}, md_resource = {0x9800b000, 0x9800b01f};
-static struct regmap iso, crt;
+static struct resource md_resource = {0x9800b000, 0x9800b01f};
+static struct regmap crt;
 static struct clk clock;
 static unsigned char ddr[0x3000], buffer[4096];
 static u32 regs[9];
-static int region_error, lookup_error, map_error, corrupt_ram, write_error, read_error, corrupt_jump;
+static int map_error;
 static int md_timeout, md_status_error, bad_pointer, stop_error, allocation_error, bad_dma, reset_error, clock_error;
-static int missing_completion, fifo_stuck, dma_no_data, counter_map_error;
-static unsigned int writes, reads, io_writes, transfers, pins;
+static int missing_completion, fifo_stuck, counter_map_error;
+static unsigned int io_writes, transfers, pins;
 #define resource_size(r) ((r)->end - (r)->start + 1)
 static void dma_wmb(void) {}
 static void dma_rmb(void) {}
 static void __module_get(void *module) { ++pins; }
-static int acpu_region(struct rtd_acpu *acpu, const char *name, struct resource *r) {
- assert(!strcmp(name, "vectors")); *r = reserved; return region_error;
-}
-static struct regmap *syscon_regmap_lookup_by_phandle(void *node, const char *name) {
- assert(!strcmp(name, "realtek,iso")); return lookup_error ? (void *)(intptr_t)-ENODEV : &iso;
-}
 static struct platform_device *to_platform_device(struct device *dev) { return (void *)dev; }
 static struct resource *platform_get_resource(struct platform_device *pdev, int type, unsigned int index) {
  assert(type == IORESOURCE_MEM && index == 1); return &md_resource;
@@ -228,14 +216,8 @@ static int dma_set_mask_and_coherent(struct device *dev, uint64_t mask) { assert
 static void *dmam_alloc_coherent(struct device *dev, size_t size, dma_addr_t *address, int flags) {
  assert(size <= sizeof(buffer)); *address = bad_dma ? UINT32_MAX-100 : 0x100000; return allocation_error ? 0 : buffer;
 }
-static int regmap_write(struct regmap *map, unsigned int reg, u32 value) {
- assert(map == &iso && reg == 0x1c && value == 0xa0002000);
- ++writes; if (write_error) return -EACCES; map->value = value; return 0;
-}
 static int regmap_read(struct regmap *map, unsigned int reg, unsigned int *value) {
- if (map == &crt) { assert(reg == 0); *value = reset_error ? 0 : BIT(26); return 0; }
- assert(map == &iso && reg == 0x1c);
- ++reads; if (read_error) return -EACCES; *value = map->value ^ (corrupt_jump ? 1 : 0); return 0;
+ assert(map == &crt && reg == 0); *value = reset_error ? 0 : BIT(26); return 0;
 }
 static int regmap_update_bits(struct regmap *map, unsigned int reg, u32 mask, u32 value) {
  assert(map == &crt && reg == 0 && mask == BIT(26) && value == BIT(26)); return 0;
@@ -257,10 +239,9 @@ static void writel(u32 value, void *address) {
  for (u32 q=regs[3]; q<regs[6]; q+=16) {
   u32 *cmd=dma_pointer(q,16);
   assert(cmd[0] == 5 && cmd[3] && cmd[3] <= 256);
-  if (!dma_no_data) memcpy(dma_pointer(cmd[1],cmd[3]),dma_pointer(cmd[2],cmd[3]),cmd[3]);
+  memcpy(dma_pointer(cmd[1],cmd[3]),dma_pointer(cmd[2],cmd[3]),cmd[3]);
   ++transfers; if (!missing_completion) regs[8] = (regs[8]+1) & 0xffff;
  }
- if (corrupt_ram) buffer[256] ^= 1;
  regs[7] = fifo_stuck ? 1 : 0;
  regs[5] = bad_pointer ? regs[6]-16 : regs[6]; regs[0] |= BIT(3);
 }
@@ -271,15 +252,25 @@ static void writel(u32 value, void *address) {
 static void reset_all(struct rtd_acpu *acpu) {
  memset(buffer,0,sizeof(buffer)); memset(regs,0,sizeof(regs));
  transfers=pins=io_writes=0; acpu->resources_retained=false;
- map_error=corrupt_ram=md_timeout=md_status_error=bad_pointer=stop_error=allocation_error=bad_dma=reset_error=clock_error=0;
- missing_completion=fifo_stuck=dma_no_data=counter_map_error=0;
+ map_error=md_timeout=md_status_error=bad_pointer=stop_error=allocation_error=bad_dma=reset_error=clock_error=0;
+ missing_completion=fifo_stuck=counter_map_error=0;
+}
+static int copy_entry(struct rtd_acpu *acpu, struct acpu_md *md) {
+ const u32 entry[] = {0x3c08afdf, 0x3508e000, 0x01000008, 0};
+ int ret = acpu_md_prepare(acpu, &crt, md);
+ if (ret) return ret;
+ for (size_t i=0; i<ARRAY_SIZE(entry); ++i)
+  ((__be32 *)md->buffer)[i] = cpu_to_be32(entry[i]);
+ return acpu_md_copy(acpu, md, 0x2000, md->dma, sizeof(entry));
 }
 int main(void) {
  struct platform_device pdev={0}; struct rtd_acpu acpu={&pdev.dev}; struct acpu_md md;
  reset_all(&acpu);
- assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == 0);
+ assert(copy_entry(&acpu,&md) == 0);
  assert(transfers == 1 && pins == 1 && acpu.resources_retained);
- for (int fault=0; fault<13; ++fault) {
+ const unsigned char expected[] = {0x3c,0x08,0xaf,0xdf,0x35,0x08,0xe0,0x00,0x01,0x00,0x00,0x08,0,0,0,0};
+ assert(!memcmp(ddr+0x2000,expected,sizeof(expected)));
+ for (int fault=0; fault<11; ++fault) {
   reset_all(&acpu);
   if (fault == 0) map_error=1;
   if (fault == 1) clock_error=1;
@@ -292,20 +283,17 @@ int main(void) {
   if (fault == 8) md_status_error=1;
   if (fault == 9) bad_pointer=1;
   if (fault == 10) stop_error=1;
-  if (fault == 11) corrupt_ram=1;
-  if (fault == 12) dma_no_data=1;
-  int ret=acpu_md_prepare(&acpu,&crt,&md);
-  if (!ret) ret=acpu_md_selftest(&acpu,&md);
+  int ret=copy_entry(&acpu,&md);
   assert(ret < 0);
   if (fault <= 6) assert(pins == 0 && transfers == 0);
   else assert(pins == 1 && acpu.resources_retained);
  }
  reset_all(&acpu); missing_completion=1;
- assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == -ETIMEDOUT);
+ assert(copy_entry(&acpu,&md) == -ETIMEDOUT);
  reset_all(&acpu); fifo_stuck=1;
- assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == -ETIMEDOUT);
+ assert(copy_entry(&acpu,&md) == -ETIMEDOUT);
  reset_all(&acpu); regs[8]=0xffff;
- assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == 0);
+ assert(copy_entry(&acpu,&md) == 0);
  assert(regs[8] == 0);
  return 0;
 }

@@ -51,13 +51,13 @@ make build PACKAGE=bpi-m4-media-driver
 make build PACKAGE=bpi-m4-board-support
 ```
 
-On the test board, update with:
+On the board, update with:
 
 ```sh
 dnf update --refresh
 ```
 
-Use a physical cold boot before the next firmware startup test.
+Use a physical cold boot after a Media driver update.
 Do not unload or retry firmware after an uncertain DMA or startup result.
 Use a full kernel build for kernel configuration, core, or ABI changes.
 Do not use a development RPM from a different target kernel release.

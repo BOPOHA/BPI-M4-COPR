@@ -68,8 +68,8 @@ YouTube playback uses the CPU for decoding and rendering.
 ## HDMI audio
 
 The `snd-rtd129x-hdmi` module provides stereo PCM output through firmware RPC.
-A tone test and YouTube Shorts playback pass on the 2 GiB test board.
-The user confirms sound on the TV. Other boards and long-term playback need tests.
+Stereo HDMI audio works on the 2 GiB DDR4 board.
+Cold boot and long playback tests remain open. See [support status](ROADMAP.md).
 
 Run these commands in the desktop terminal as your regular user:
 
