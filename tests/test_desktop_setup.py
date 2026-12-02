@@ -101,7 +101,9 @@ printf '%s\n' "$*" "$WLR_RENDERER" "$QT_QPA_PLATFORM" "$QTWEBENGINE_CHROMIUM_FLA
                 path = Path(temporary)/name
                 path.write_text(source)
                 units.append(path)
-            result = subprocess.run(['systemd-analyze', 'verify', '--man=no', *units],
-                                    capture_output=True, text=True)
+            env = dict(os.environ, XDG_RUNTIME_DIR=temporary,
+                       SYSTEMD_UNIT_PATH=temporary+':/usr/lib/systemd/user:/usr/lib/systemd/system')
+            result = subprocess.run(['systemd-analyze', '--user', 'verify', '--man=no', *units],
+                                    env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('Unknown key', result.stderr)
