@@ -87,7 +87,7 @@ Provides: bpi-m4-kernel-uname-r(%{bpi_kernel_release})
 Provides: kernel-uname-r = %{bpi_kernel_release}
 Provides: installonlypkg(kernel)
 Provides: bpi-m4-kernel-mode(%{bpi_profile})
-Requires: bpi-m4-sd-boot >= 2
+Requires: bpi-m4-sd-boot >= 2-6
 Requires(posttrans): bpi-m4-sd-boot
 Requires(preun): bpi-m4-sd-boot
 Requires(post): coreutils

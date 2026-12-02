@@ -302,6 +302,8 @@ class KernelUpdates(unittest.TestCase):
         spec = ROOT/'packaging/bpi-m4-kernel.spec'
         provides = subprocess.check_output([*command, '--provides', spec], text=True)
         self.assertIn('installonlypkg(kernel)', provides)
+        requires = subprocess.check_output([*command, '--requires', spec], text=True)
+        self.assertIn('bpi-m4-sd-boot >= 2-6', requires)
         self.assertIn('kernel-uname-r = 7.3.5-2.bpi_m4', provides)
         native = subprocess.check_output([*command, '--without', 'cross', '--buildrequires', spec], text=True)
         self.assertNotIn('gcc-aarch64-linux-gnu', native)
