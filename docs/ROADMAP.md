@@ -11,7 +11,8 @@ A build pass does not prove that a feature works on the board.
 | Driver-only Media RPM | Complete | COPR builds the module against the exact published Media ABI. DNF installs it. |
 | HDMI and Wayland desktop | Passed on the 2 GiB test board | Display output, USB input, local seat access, and a Wayland compositor work together. |
 | USB device enumeration | Partly tested | The reported hub port works with the test device, or the failure is isolated to hardware. |
-| HDMI audio | Pending | Audio playback works after the display test and survives a cold boot. |
+| HDMI audio | Tone test passed; cold boot pending | Audio playback works after the display test and survives a cold boot. |
+| Desktop startup at boot | In test | The enabled user session starts after HDMI on a physical cold boot. Server mode skips it. |
 | eMMC boot and writes | Deferred | Boot without SD and storage integrity pass in separate tests. |
 
 Media 23 passes the Fedora feature checks. The kernel and driver RPMs install
@@ -28,5 +29,12 @@ These results apply to the 2 GiB test board. Other boards need the same checks.
 Firmware startup stays explicit during qualification. Do not unload or
 restart ACPU firmware after failed startup. Use a physical cold boot.
 Check firmware RPC, the HDMI DRM card, and Wayland output on each supported
-board. Audio and long-term stability tests remain open. Record results without
+board. Audio cold boot and long-term stability tests remain open. Record results without
 private board identifiers.
+
+The HDMI audio module must load after firmware startup. The desktop service
+is optional. See [desktop and audio instructions](DESKTOP.md).
+
+The existing HDMI playback module passes the stereo tone test through
+PipeWire. The user confirms sound on the TV. This test does not qualify
+all sample formats, other boards, or long-term playback.

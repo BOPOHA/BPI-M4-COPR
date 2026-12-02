@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Run the desktop in the local login session.
+set -euo pipefail
+(( EUID != 0 )) || { echo 'Run the desktop as a regular user.' >&2; exit 1; }
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+[[ -d $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR ]] || {
+    echo 'The user runtime directory is not available.' >&2
+    exit 1
+}
+export XDG_SESSION_TYPE=wayland
+export WLR_RENDERER=pixman
+export WLR_DRM_DEVICES=/dev/dri/card0
+export WLR_BACKENDS=drm,libinput
+export LIBSEAT_BACKEND=logind
+exec dbus-run-session labwc -S /usr/bin/foot

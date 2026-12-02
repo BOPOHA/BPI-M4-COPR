@@ -15,7 +15,9 @@ fi
 # VO probes asynchronously; modprobe success alone does not establish a card.
 for (( attempt=0; attempt<30; attempt++ )); do
     if [[ -e /dev/dri/card0 ]]; then
-        echo 'DRM card available.'
+        # Load playback explicitly after firmware and display startup.
+        modprobe snd-rtd129x-hdmi
+        echo 'DRM card and HDMI audio module available.'
         echo 'Player: sudo openvt -s -w -- bpi-m4-play /path/to/video'
         exit 0
     fi

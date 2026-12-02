@@ -119,8 +119,9 @@ the low ROM window is not used to approve ACPU instructions. The driver keeps th
 its short jump in reserved low DDR. The jump enters the checked startup program.
 Linux approves audio firmware only after the MIPS verification handshake. Keep startup explicit and retain
 all resources until a physical cold boot after an uncertain result.
-Check ACPU reset release at CRT offset `0x4`, bit 0, before enabling its clock
-at offset `0x10`, bit 4. Preserve all other reset and clock bits.
+RTD1395 startup enables the ACPU clock at CRT offset `0x10`, bit 4, after
+the secure handoff. Preserve other clock bits. The RTD1395 Linux reset binding
+does not define an ACPU reset control. Do not write an inferred reset field.
 
 Driver-only Media updates use the current native development RPM. See
 [external kernel modules](KERNEL-DEVEL.md). These builds do not compile Linux.

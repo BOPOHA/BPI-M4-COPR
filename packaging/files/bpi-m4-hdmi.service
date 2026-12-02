@@ -1,0 +1,10 @@
+[Unit]
+Description=BPI-M4 HDMI firmware startup
+ConditionKernelCommandLine=bpi_m4_mode=media
+After=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/bpi-m4-hdmi-start
+TimeoutStartSec=45

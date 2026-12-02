@@ -102,7 +102,8 @@ def srpm_build(name, work, spec_name, expected, metadata=None, version=''):
 def prepare_board():
     name = 'board'
     files = recipe_files('packaging/bpi-m4-board-support.spec', 'packaging/files',
-        'scripts/bpi-m4-hdmi-start', 'docs/FIRST-BOOT.md',
+        'scripts/bpi-m4-hdmi-start', 'scripts/bpi-m4-wayland-session',
+        'docs/DESKTOP.md', 'docs/FIRST-BOOT.md',
         'docs/MEDIA-FIRMWARE.md', 'licenses/GPL-2.0.txt')
     expected = identity({}, files)
     work = fresh_workspace(name)
@@ -113,6 +114,10 @@ def prepare_board():
         ('packaging/files/bpi-m4-peripherals.conf', 'etc/modprobe.d/bpi-m4-peripherals.conf'),
         ('packaging/files/bpi-m4-media.conf', 'etc/modprobe.d/bpi-m4-media.conf'),
         ('scripts/bpi-m4-hdmi-start', 'usr/bin/bpi-m4-hdmi-start'),
+        ('scripts/bpi-m4-wayland-session', 'usr/bin/bpi-m4-wayland-session'),
+        ('packaging/files/bpi-m4-hdmi.service', 'usr/lib/systemd/system/bpi-m4-hdmi.service'),
+        ('packaging/files/bpi-m4-desktop@.service', 'usr/lib/systemd/system/bpi-m4-desktop@.service'),
+        ('docs/DESKTOP.md', 'usr/share/doc/bpi-m4/desktop.md'),
         ('docs/FIRST-BOOT.md', 'usr/share/doc/bpi-m4/first-boot.md'),
         ('docs/MEDIA-FIRMWARE.md', 'usr/share/doc/bpi-m4/media-firmware.md'),
         ('licenses/GPL-2.0.txt', 'usr/share/licenses/bpi-m4-board-support/COPYING')):

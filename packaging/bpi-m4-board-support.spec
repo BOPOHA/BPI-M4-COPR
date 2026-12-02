@@ -2,11 +2,12 @@ Name: bpi-m4-board-support
 Version: 2
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 6.%{bpi_recipe}.bpi_m4.fc45
+Release: 7.%{bpi_recipe}.bpi_m4.fc45
 Summary: Configuration and documentation for the original Banana Pi M4
 License: GPL-2.0-or-later
 Source0: bpi-m4-board-support.tar.gz
 BuildArch: noarch
+BuildRequires: systemd-rpm-macros
 Requires: openssh-server
 Requires: kmod
 
@@ -15,15 +16,19 @@ Board configuration and first-boot instructions. User names, passwords, SSH
 keys, host identities and root partition UUIDs are supplied by image provisioning.
 
 %package -n bpi-m4-media-support
-Summary: Explicit HDMI startup and diagnostics for BPI-M4
+Summary: HDMI startup, audio, and optional Wayland desktop for BPI-M4
 Requires: bpi-m4-board-support = %{version}-%{release}
 Requires: bash
 Requires: kmod
+Requires: kbd
+Requires: dbus-daemon
 
 Requires: (bpi-m4-media-driver if bpi-m4-kernel-media)
+%{?systemd_requires}
 
 %description -n bpi-m4-media-support
-HDMI startup helper and support instructions. Start firmware only on user request.
+HDMI and audio startup helper with an optional Wayland desktop service.
+Desktop startup stays disabled until the user enables a service instance.
 
 %package -n bpi-m4-media
 Summary: Minimal Media kernel bundle for BPI-M4
@@ -41,6 +46,15 @@ A physical power cycle is required. Both modes share the same Fedora root.
 %install
 cp -a payload/. "%{buildroot}/"
 
+%post -n bpi-m4-media-support
+%systemd_post bpi-m4-hdmi.service bpi-m4-desktop@.service
+
+%preun -n bpi-m4-media-support
+%systemd_preun bpi-m4-desktop@.service bpi-m4-hdmi.service
+
+%postun -n bpi-m4-media-support
+%systemd_postun bpi-m4-hdmi.service bpi-m4-desktop@.service
+
 %files
 %config(noreplace) /etc/ssh/sshd_config.d/10-bpi-m4.conf
 %config(noreplace) /etc/modprobe.d/bpi-m4-peripherals.conf
@@ -51,6 +65,10 @@ cp -a payload/. "%{buildroot}/"
 %files -n bpi-m4-media-support
 %config(noreplace) /etc/modprobe.d/bpi-m4-media.conf
 /usr/bin/bpi-m4-hdmi-start
+/usr/bin/bpi-m4-wayland-session
+%{_unitdir}/bpi-m4-hdmi.service
+%{_unitdir}/bpi-m4-desktop@.service
+%doc /usr/share/doc/bpi-m4/desktop.md
 %doc /usr/share/doc/bpi-m4/media-firmware.md
 
 %files -n bpi-m4-media
