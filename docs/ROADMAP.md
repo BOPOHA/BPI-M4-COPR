@@ -36,5 +36,5 @@ The HDMI audio module must load after firmware startup. The desktop service
 is optional. See [desktop and audio instructions](DESKTOP.md).
 
 The existing HDMI playback module passes the stereo tone test through
-PipeWire. The user confirms sound on the TV. This test does not qualify
+PipeWire. The user confirms sound on the TV and YouTube Shorts playback with audio. This test does not qualify
 all sample formats, other boards, or long-term playback.

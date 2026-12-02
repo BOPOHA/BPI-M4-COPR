@@ -2,7 +2,9 @@
 
 Use the Media kernel and the checked firmware. Labwc provides a small Wayland
 desktop. Foot provides a terminal. This setup uses software rendering.
-It does not start an Xfce session.
+It does not start an Xfce session. Hardware video decoding is not implemented.
+The tested Falkon session also disables GPU rendering. YouTube playback uses
+the CPU for decoding and rendering.
 
 ## Start at boot
 
@@ -44,7 +46,7 @@ module or retry startup in the same boot. Warm restart is not qualified.
 
 The `snd-rtd129x-hdmi` module provides stereo PCM output through firmware RPC.
 A short stereo tone test through PipeWire passes on the 2 GiB test board.
-The user confirms sound on the TV.
+The user confirms sound on the TV and YouTube Shorts playback with audio.
 Run these checks in the desktop terminal as your regular user:
 
 ```sh

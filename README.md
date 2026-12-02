@@ -31,6 +31,8 @@ RPM installation does not program SPI.
 | `bpi-m4-kernel-media` | Media kernel with reserved firmware memory. |
 | `bpi-m4-sd-boot` | Generic initramfs and `bpi-m4-bootctl`. |
 | `bpi-m4-board-support` | Board configuration and support files. |
+| `bpi-m4-media-support` | HDMI audio startup and optional Wayland desktop service. |
+| `bpi-m4-media-driver` | ACPU module update for the exact Media kernel ABI. |
 | `bpi-m4-media-firmware` | Verified vendor firmware downloader. |
 | `bpi-m4-native-codecs` | Private software decoder library and player. |
 | `bpi-m4-module-checks` | Native external-module build check. |
@@ -62,6 +64,7 @@ See the [roadmap](docs/ROADMAP.md) for work and test requirements.
 - [Kernel updates and fallback selection](docs/KERNEL-UPDATES.md).
 - [Server and Media selection](docs/MODES.md).
 - [Vendor Media firmware](docs/MEDIA-FIRMWARE.md).
+- [HDMI desktop and audio](docs/DESKTOP.md).
 - [Software video decoding](docs/MEDIA-CODECS.md).
 - [External modules](docs/KERNEL-DEVEL.md).
 - [eMMC policy](docs/EMMC.md).
