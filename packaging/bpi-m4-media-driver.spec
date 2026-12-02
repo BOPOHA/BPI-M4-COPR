@@ -2,7 +2,7 @@
 %global _buildshell /bin/bash
 Name: bpi-m4-media-driver
 Version: 1
-Release: 2.fc45
+Release: 3.fc45
 Summary: BPI-M4 ACPU driver for the current Media kernel
 License: GPL-2.0-or-later
 ExclusiveArch: aarch64

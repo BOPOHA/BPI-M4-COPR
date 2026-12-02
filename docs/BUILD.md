@@ -118,6 +118,8 @@ The MD normal-RAM copy test checks queue completion and data. An MD read from
 the low ROM window is not used to approve ACPU instructions. The ISO ROM jump
 register selects the reserved startup program. Keep startup explicit and retain
 all resources until a physical cold boot after an uncertain result.
+Check ACPU reset release at CRT offset `0x4`, bit 0, before enabling its clock
+at offset `0x10`, bit 4. Preserve all other reset and clock bits.
 
 Driver-only Media updates use the current native development RPM. See
 [external kernel modules](KERNEL-DEVEL.md). These builds do not compile Linux.

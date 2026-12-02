@@ -8,6 +8,7 @@
 #define ACPU_BOOT_ADDRESS 0x0fdfe000
 #define ACPU_BOOT_STATUS 0x1000
 #define ACPU_BOOT_ACK 0x1004
+#define ACPU_BOOT_STARTED 0x53544152
 #define ACPU_BOOT_DONE 0x4d495053
 #define ACPU_BOOT_FAILED 0x4641494c
 #define ACPU_BOOT_WORDS 128
@@ -27,6 +28,13 @@ static const struct acpu_boot_slot acpu_boot_slots[] = {
 static size_t acpu_boot_program(u32 *code)
 {
  size_t n = 0, i, branches[ARRAY_SIZE(acpu_boot_slots)], fail;
+ /* Publish START before accessing the low DDR instruction area. */
+ code[n++] = 0x3c08afdf;
+ code[n++] = 0x3508f000;
+ code[n++] = 0x3c0b5354;
+ code[n++] = 0x356b4152;
+ code[n++] = 0xad0b0000;
+ code[n++] = 0x0000000f;
  for (i = 0; i < ARRAY_SIZE(acpu_boot_slots); i++) {
   u32 source = (ACPU_BOOT_ADDRESS + acpu_boot_slots[i].source) | 0xa0000000;
   /* t0 = source, t1 = destination, t2 = bytes. */

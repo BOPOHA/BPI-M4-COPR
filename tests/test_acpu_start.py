@@ -328,7 +328,7 @@ int main(void) {
                         cpu.memory[0xafdfe000+source+i*4]=word
                 for _ in range(5000):
                     cpu.step()
-                    if cpu.memory.get(0xafdff000): break
+                    if cpu.memory.get(0xafdff000) in (0x4641494c,0x4d495053): break
                 self.assertEqual(cpu.memory.get(0xafdff000),0x4641494c if corrupt else 0x4d495053)
                 for _ in range(30): cpu.step()
                 self.assertIn(cpu.pc,cpu.code)
@@ -343,3 +343,63 @@ int main(void) {
                     for dest,name in ((0x80,'acpu_redirect_words'),(0x100,'acpu_dispatch_words'),
                                       (0x1900,'acpu_vector_words'),(0x2000,'acpu_entry_words')):
                         self.assertEqual([cpu.memory[0xa0000000+dest+i*4] for i in range(len(program(name)))],program(name))
+
+    def test_clock_release_preserves_other_reset_and_clock_bits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            shutil.copytree(ROOT/'src/linux/peripherals/drivers/sound', work/'sound')
+            subprocess.run(['patch','--batch','--fuzz=0','-p1','-i',
+                            ROOT/'src/linux/media/firmware-display.patch'],
+                           cwd=work,check=True,stdout=subprocess.DEVNULL)
+            source = (work/'sound/realtek-rtd129x-acpu/acpu-rpc.c').read_text()
+            actual = source[source.index('static int acpu_release_clock('):source.index('/* Explicit Linux startup:')]
+            harness = r'''
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#define BIT(n) (1u << (n))
+#define dev_info(...) ((void)0)
+struct rtd_acpu { void *dev; };
+struct regmap { uint32_t reset, clock; };
+static int read_fail, write_fail, drop_reset, drop_clock, reads, writes;
+static int regmap_read(struct regmap *map, unsigned int offset, unsigned int *value) {
+ if (reads++ == read_fail) return -EACCES;
+ assert(offset == 4 || offset == 0x10);
+ *value = offset == 4 ? map->reset : map->clock; return 0;
+}
+static int regmap_update_bits(struct regmap *map, unsigned int offset, unsigned int mask, unsigned int value) {
+ if (writes++ == write_fail) return -EACCES;
+ if (offset == 4) {
+  assert(mask == BIT(0) && value == BIT(0));
+  if (!drop_reset) map->reset |= mask;
+ } else {
+  assert(offset == 0x10 && mask == BIT(4) && value == BIT(4));
+  if (!drop_clock) map->clock |= mask;
+ }
+ return 0;
+}
+'''
+            cases = r'''
+static void reset(struct regmap *map) {
+ *map=(struct regmap){0xfeedbeee,0xababcd80};
+ reads=writes=drop_reset=drop_clock=0; read_fail=write_fail=-1;
+}
+int main(void) {
+ struct regmap map; struct rtd_acpu acpu={0};
+ reset(&map); assert(acpu_release_clock(&acpu,&map) == 0);
+ assert(map.reset == 0xfeedbeef && map.clock == 0xababcd90 && writes == 2);
+ reset(&map); map.reset |= 1;
+ assert(acpu_release_clock(&acpu,&map) == 0 && writes == 1);
+ reset(&map); map.clock |= BIT(4);
+ assert(acpu_release_clock(&acpu,&map) == -EBUSY && writes == 0);
+ reset(&map); drop_reset=1;
+ assert(acpu_release_clock(&acpu,&map) == -EIO && !(map.clock & BIT(4)));
+ reset(&map); drop_clock=1; assert(acpu_release_clock(&acpu,&map) == -EIO);
+ for (int i=0;i<4;i++) { reset(&map); read_fail=i; assert(acpu_release_clock(&acpu,&map) == -EACCES); }
+ for (int i=0;i<2;i++) { reset(&map); write_fail=i; assert(acpu_release_clock(&acpu,&map) == -EACCES); }
+ return 0;
+}
+'''
+            c=work/'reset-test.c'; c.write_text(harness+actual+cases)
+            subprocess.run(['cc','-std=gnu11','-Wall','-Werror','-o',work/'reset-test',c],check=True)
+            subprocess.run([work/'reset-test'],check=True)

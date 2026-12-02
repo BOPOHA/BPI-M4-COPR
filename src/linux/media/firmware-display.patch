@@ -72,7 +72,7 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +726,226 @@
+@@ -710,6 +726,244 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -131,6 +131,30 @@ Original source copyright and license notices are retained.
 + ret = regmap_read(iso, 0x1c, &jump);
 + if (ret || jump != (ACPU_BOOT_ADDRESS | 0xa0000000)) return ret ?: -EIO;
 + dev_info(acpu->dev, "ACPU startup program prepared in reserved firmware RAM\n");
++ return 0;
++}
++
++static int acpu_release_clock(struct rtd_acpu *acpu, struct regmap *crt)
++{
++ unsigned int reset, clock;
++ int ret;
++
++ ret = regmap_read(crt, 0x10, &clock);
++ if (ret) return ret;
++ if (clock & BIT(4)) return -EBUSY;
++ ret = regmap_read(crt, 0x4, &reset);
++ if (ret) return ret;
++ dev_info(acpu->dev, "ACPU reset state before clock release: %u\n", !!(reset & BIT(0)));
++ if (!(reset & BIT(0))) {
++  ret = regmap_update_bits(crt, 0x4, BIT(0), BIT(0));
++  if (ret) return ret;
++  ret = regmap_read(crt, 0x4, &reset);
++  if (ret || !(reset & BIT(0))) return ret ?: -EIO;
++ }
++ ret = regmap_update_bits(crt, 0x10, BIT(4), BIT(4));
++ if (ret) return ret;
++ ret = regmap_read(crt, 0x10, &clock);
++ if (ret || !(clock & BIT(4))) return ret ?: -EIO;
 + return 0;
 +}
 +
@@ -246,14 +270,8 @@ Original source copyright and license notices are retained.
 +  __module_get(THIS_MODULE);
 +  acpu->resources_retained = true;
 + }
-+ ret = regmap_update_bits(crt, 0x10, BIT(4), BIT(4));
++ ret = acpu_release_clock(acpu, crt);
 + if (ret) goto release;
-+ ret = regmap_read(crt, 0x10, &clock_state);
-+ if (ret || !(clock_state & BIT(4))) {
-+  ret = ret ?: -EIO;
-+  dev_err(acpu->dev, "ACPU clock enable readback failed\n");
-+  goto release;
-+ }
 + /* The MIPS startup program verifies low DDR with its own mapping.
 +  * It waits for this acknowledgement before entering the audio firmware.
 +  */
@@ -299,7 +317,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +1023,9 @@
+@@ -787,7 +1041,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -310,7 +328,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -807,21 +1045,38 @@
+@@ -807,21 +1063,38 @@
  		return ret;
  
  
