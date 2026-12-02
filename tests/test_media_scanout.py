@@ -87,5 +87,78 @@ int main(void) {
             subprocess.run([work/'copy-test'], check=True)
 
 
+    def test_real_allocation_uses_the_display_header_and_unwinds_failures(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            shutil.copytree(ROOT/'src/linux/peripherals/drivers/sound/realtek-rtd129x-acpu',
+                            work/'sound/realtek-rtd129x-acpu')
+            subprocess.run(['patch', '--batch', '--fuzz=0', '-p1', '-i',
+                            ROOT/'src/linux/media/firmware-display.patch'],
+                           cwd=work, check=True, stdout=subprocess.DEVNULL)
+            source = (work/'sound/realtek-rtd129x-acpu/acpu-vo.c').read_text()
+            header = (work/'sound/realtek-rtd129x-acpu/acpu-vo.h').read_text()
+            record = header[header.index('struct rtd_vo {'):header.index('};')+2]
+            size = next(line for line in header.splitlines()
+                        if line.startswith('#define VO_TV_SYSTEM_SIZE'))
+            actual = source[source.index('static int vo_scanout_alloc('):
+                            source.index('static int vo_probe(')]
+            harness = r'''#include <assert.h>
+#include <errno.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+typedef uint32_t u32;
+struct drm_device { int unused; };
+struct drm_simple_display_pipe { int unused; };
+struct drm_connector { int unused; };
+struct rtd_acpu_buf { void *vaddr; uintptr_t phys; size_t size; };
+#define VO_SCANOUT_SIZE 128
+#define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
+static int attempts, maps, allocations, mappings, alloc_fail, map_fail;
+static uintptr_t rtd_acpu_media_alloc(void *acpu, size_t size) {
+    assert(size == VO_SCANOUT_SIZE);
+    if (++attempts == alloc_fail) return 0;
+    ++allocations;
+    return 0x100000 + attempts * 0x1000;
+}
+static void rtd_acpu_media_free(void *acpu, uintptr_t phys, size_t size) {
+    assert(size == VO_SCANOUT_SIZE);
+    if (phys) --allocations;
+}
+static void *ioremap_wc(uintptr_t phys, size_t size) {
+    assert(phys && size == VO_SCANOUT_SIZE);
+    if (++maps == map_fail) return 0;
+    ++mappings;
+    return (void *)phys;
+}
+static void iounmap(void *pointer) { assert(pointer); --mappings; }
+'''
+            cases = r'''_Static_assert(VO_TV_SYSTEM_SIZE == 60, "RTD1395 TV record size");
+int main(void) {
+    struct rtd_vo vo = {0};
+    assert(vo_scanout_alloc(&vo) == 0);
+    assert(allocations == 2 && mappings == 2);
+    assert(vo.scanout[0].phys != vo.scanout[1].phys);
+    for (int kind = 0; kind < 2; ++kind)
+        for (int step = 1; step <= 2; ++step) {
+            memset(&vo, 0, sizeof(vo));
+            attempts = maps = allocations = mappings = 0;
+            alloc_fail = kind == 0 ? step : 0;
+            map_fail = kind == 1 ? step : 0;
+            assert(vo_scanout_alloc(&vo) == -ENOMEM);
+            assert(allocations == 0 && mappings == 0);
+            for (int i = 0; i < 2; ++i)
+                assert(!vo.scanout[i].phys && !vo.scanout[i].vaddr && !vo.scanout[i].size);
+        }
+    return 0;
+}
+'''
+            c = work/'allocation-test.c'
+            c.write_text(harness+record+'\n'+size+'\n'+actual+cases)
+            subprocess.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-o',
+                            work/'allocation-test', c], check=True)
+            subprocess.run([work/'allocation-test'], check=True)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -614,3 +614,25 @@ Original source copyright and license notices are retained.
  	drm_client_setup(&vo->drm, NULL);
  
  	/* the DisplayPort output shows the same picture, if there is one */
+--- a/sound/realtek-rtd129x-acpu/acpu-vo.h
++++ b/sound/realtek-rtd129x-acpu/acpu-vo.h
+@@ -25,6 +25,10 @@
+ 	struct rtd_acpu_buf param;	/* kernel RPC arguments and results */
+ 	u32 instance;
+ 	u32 context;
++	struct rtd_acpu_buf scanout[2]; /* owned opaque ARGB, existing media heap */
++	u32 scanout_context[2];
++	bool scanout_used[2];
++	unsigned int scanout_next;
+ 
+ 	struct vo_dp *dp;
+ };
+@@ -34,7 +38,7 @@
+ #define VO_KRPC_QUERY_TV_SYSTEM		35
+ 
+ /* VIDEO_RPC_VOUT_CONFIG_TV_SYSTEM, big-endian, as the MIPS side lays it out */
+-#define VO_TV_SYSTEM_SIZE		56
++#define VO_TV_SYSTEM_SIZE		60
+ #define VO_TV_INTERFACE_TYPE		0	/* enum VO_INTERFACE_TYPE */
+ #define VO_TV_STANDARD			4	/* videoInfo.standard */
+ #define VO_TV_PED_TYPE			12	/* videoInfo.pedType: the DP standard */
