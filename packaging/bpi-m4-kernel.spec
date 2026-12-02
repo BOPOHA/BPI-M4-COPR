@@ -132,6 +132,7 @@ install -Dpm0644 "$inputs/src/linux/board.dts" "$board"
 install -pm0644 "$inputs/config/kernel.config" .config
 %if %{with media}
 install -pm0644 "$inputs/src/linux/media/acpu-start.h" sound/realtek-rtd129x-acpu/acpu-start.h
+install -pm0644 "$inputs/src/linux/media/acpu-bootstrap.h" sound/realtek-rtd129x-acpu/acpu-bootstrap.h
 install -pm0644 "$inputs/src/linux/media/acpu-md.h" sound/realtek-rtd129x-acpu/acpu-md.h
 %endif
 # Imported audio sources must exist before the conditional media patch applies.

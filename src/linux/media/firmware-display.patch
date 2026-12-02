@@ -63,15 +63,16 @@ Original source copyright and license notices are retained.
  static bool activate;
  module_param(activate, bool, 0444);
  MODULE_PARM_DESC(activate, "Explicitly activate unvalidated audio/HDMI RPC; requires firmware already started");
-@@ -123,6 +137,7 @@
+@@ -123,6 +137,8 @@
  	void __iomem *ring;
  	u32 ring_size;
  	bool failed;
 +	bool resources_retained;
++	void __iomem *bootstrap;
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +725,190 @@
+@@ -710,6 +726,226 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -79,38 +80,57 @@ Original source copyright and license notices are retained.
 +
 +#include "acpu-md.h"
 +
++#include "acpu-bootstrap.h"
++
 +static int acpu_prepare_entry(struct rtd_acpu *acpu, struct regmap *crt)
 +{
-+ struct resource vectors;
++ struct resource vectors, firmware;
 + struct regmap *iso;
-+ unsigned int jump;
 + struct acpu_md md;
++ unsigned int jump;
++ u32 words[ACPU_BOOT_WORDS];
++ size_t count, i;
 + int ret;
 +
-+ ret = acpu_region(acpu, "vectors", &vectors);
++ ret = acpu_region(acpu, "vectors", &vectors) ?:
++       acpu_region(acpu, "firmware", &firmware);
 + if (ret) return ret;
-+ if (vectors.start != 0 || resource_size(&vectors) != 0x3000)
-+  return dev_err_probe(acpu->dev, -EINVAL, "Invalid ACPU code reservation\n");
++ if (vectors.start != 0 || resource_size(&vectors) != 0x3000 ||
++     firmware.start != 0x0f900000 || resource_size(&firmware) != 0x500000)
++  return dev_err_probe(acpu->dev, -EINVAL, "Invalid ACPU startup reservations\n");
 + iso = syscon_regmap_lookup_by_phandle(acpu->dev->of_node, "realtek,iso");
 + if (IS_ERR(iso)) return PTR_ERR(iso);
 + ret = acpu_md_prepare(acpu, crt, &md);
 + if (ret) return ret;
 + ret = acpu_md_selftest(acpu, &md);
 + if (ret) return ret;
-+ ret = acpu_write_code(acpu, &md, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
-+       acpu_write_code(acpu, &md, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:
-+       acpu_write_code(acpu, &md, 0x1900, acpu_vector_words, ARRAY_SIZE(acpu_vector_words)) ?:
-+       acpu_write_code(acpu, &md, 0x2000, acpu_entry_words, ARRAY_SIZE(acpu_entry_words));
-+ if (ret) return dev_err_probe(acpu->dev, ret, "ACPU entry code readback failed\n");
-+ /* RTD1395 boot ROM reads ISO_RESERVED_USE_3 before entering RAM code.
-+  * The clock remains off until firmware and RPC data are also prepared.
-+  */
-+ ret = regmap_write(iso, 0x1c, 0xa0002000);
++ count = acpu_boot_program(words);
++ acpu->bootstrap = acpu->fw + 0x4fe000;
++ for (i = 0; i < count; i++)
++  writel(cpu_to_be32(words[i]), acpu->bootstrap + i * 4);
++ for (i = 0; i < ARRAY_SIZE(acpu_boot_slots); i++) {
++  const struct acpu_boot_slot *slot = &acpu_boot_slots[i];
++  size_t j;
++  for (j = 0; j < slot->count; j++)
++   writel(cpu_to_be32(slot->words[j]), acpu->bootstrap + slot->source + j * 4);
++ }
++ writel(0, acpu->bootstrap + ACPU_BOOT_STATUS);
++ writel(0, acpu->bootstrap + ACPU_BOOT_ACK);
++ wmb();
++ for (i = 0; i < count; i++)
++  if (be32_to_cpu(readl(acpu->bootstrap + i * 4)) != words[i]) return -EIO;
++ for (i = 0; i < ARRAY_SIZE(acpu_boot_slots); i++) {
++  const struct acpu_boot_slot *slot = &acpu_boot_slots[i];
++  size_t j;
++  for (j = 0; j < slot->count; j++)
++   if (be32_to_cpu(readl(acpu->bootstrap + slot->source + j * 4)) != slot->words[j]) return -EIO;
++ }
++ jump = ACPU_BOOT_ADDRESS | 0xa0000000;
++ ret = regmap_write(iso, 0x1c, jump);
 + if (ret) return ret;
 + ret = regmap_read(iso, 0x1c, &jump);
-+ if (ret || jump != 0xa0002000)
-+  return dev_err_probe(acpu->dev, ret ?: -EIO, "ACPU ROM jump readback failed\n");
-+ dev_info(acpu->dev, "ACPU ROM jump and exception vectors prepared\n");
++ if (ret || jump != (ACPU_BOOT_ADDRESS | 0xa0000000)) return ret ?: -EIO;
++ dev_info(acpu->dev, "ACPU startup program prepared in reserved firmware RAM\n");
 + return 0;
 +}
 +
@@ -169,8 +189,6 @@ Original source copyright and license notices are retained.
 + ret = crypto_shash_digest(desc, fw->data, fw->size, digest);
 + kfree(desc); crypto_free_shash(tfm);
 + if (ret || memcmp(digest, expected, sizeof(expected))) { ret = -EBADMSG; goto release; }
-+ ret = acpu_prepare_entry(acpu, crt);
-+ if (ret) goto release;
 + /* IRQ and allocation pools exist, but firmware is not released yet. */
 + memset_io(acpu->fw, 0, acpu->fw_size);
 + memcpy_toio(acpu->fw, fw->data, fw->size);
@@ -212,6 +230,8 @@ Original source copyright and license notices are retained.
 +  }
 + }
 + wmb();
++ ret = acpu_prepare_entry(acpu, crt);
++ if (ret) goto release;
 + dev_info(acpu->dev, "verified firmware loaded; IRQ/rings prepared; one-step boot display deferred\n");
 + if (!secure_armed) {
 +  writel(0xacd1, startup); /* RTD1395 BSP startup flag, not RTD161x. */
@@ -233,6 +253,23 @@ Original source copyright and license notices are retained.
 +  ret = ret ?: -EIO;
 +  dev_err(acpu->dev, "ACPU clock enable readback failed\n");
 +  goto release;
++ }
++ /* The MIPS startup program verifies low DDR with its own mapping.
++  * It waits for this acknowledgement before entering the audio firmware.
++  */
++ {
++  u32 status;
++  ret = read_poll_timeout(readl, status,
++        be32_to_cpu(status) == ACPU_BOOT_DONE || be32_to_cpu(status) == ACPU_BOOT_FAILED,
++        10, 1000000, false, acpu->bootstrap + ACPU_BOOT_STATUS);
++  if (ret || be32_to_cpu(status) != ACPU_BOOT_DONE) {
++   dev_err(acpu->dev, "ACPU startup verification failed: status=%08x\n", be32_to_cpu(status));
++   ret = ret ?: -EIO;
++   goto release;
++  }
++  dev_info(acpu->dev, "ACPU verified low DDR instructions; releasing firmware entry\n");
++  writel(cpu_to_be32(ACPU_BOOT_DONE), acpu->bootstrap + ACPU_BOOT_ACK);
++  wmb();
 + }
 + /* Allow early audio firmware initialization before releasing its RPC wait.
 +  * This is a bounded diagnostic delay, not proof of firmware readiness.
@@ -262,7 +299,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +984,9 @@
+@@ -787,7 +1023,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -273,7 +310,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -807,21 +1006,38 @@
+@@ -807,21 +1045,38 @@
  		return ret;
  
  

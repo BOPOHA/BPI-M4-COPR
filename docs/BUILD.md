@@ -107,15 +107,17 @@ Do not reuse a kernel revision after changing its recipe. Short kernel release
 names use that revision as the ABI identity. The manifest and package provenance
 retain the recipe ID. Keep the required Fedora options in both kernel profiles.
 
-The Media driver installs MIPS entry code and exception vectors from source
-in reserved RAM before ACPU startup. The MD copy engine reaches DDR below
-the ARM boot ROM mapping. Direct ARM writes cannot prepare this DDR range.
-Verify each write with an MD copy back to an owned coherent buffer. `startup-provenance.json` records the
-reference sources. Keep these regions outside Linux memory allocation.
+The Media driver puts a MIPS startup program in the last 8 KiB of the reserved
+5 MiB firmware region. This area is beyond the firmware file. Linux checks the
+program and payload readback before clock release. The ACPU copies and verifies
+its low DDR instructions through the MIPS uncached mapping. It stops on a failed
+copy. It waits for the Linux acknowledgement before entering audio firmware.
+`startup-provenance.json` records the reference sources.
 
-The Media driver selects the RAM entry through `ISO_RESERVED_USE_3` before
-clock release. Check register readback. A copied boot stub in ARM RAM is not
-required for the SoC ROM path.
+The MD normal-RAM copy test checks queue completion and data. An MD read from
+the low ROM window is not used to approve ACPU instructions. The ISO ROM jump
+register selects the reserved startup program. Keep startup explicit and retain
+all resources until a physical cold boot after an uncertain result.
 
 Driver-only Media updates use the current native development RPM. See
 [external kernel modules](KERNEL-DEVEL.md). These builds do not compile Linux.

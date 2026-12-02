@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /* RTD1395 MD copies reach DDR below the ARM boot ROM mapping.
  * Protocol reference: pinned BPI-SINOVOIP md.c and md_reg.h.
- * Check RAM copies before writing reserved ACPU instructions.
+ * Check normal RAM copies before preparing the ACPU startup program.
  */
 #ifndef BPI_M4_ACPU_MD_H
 #define BPI_M4_ACPU_MD_H
@@ -54,11 +54,11 @@ static int acpu_md_prepare(struct rtd_acpu *acpu, struct regmap *crt,
 	if (ret || !(reset & BIT(26))) return ret ?: -EIO;
 	/* Do not replace a queue which another user started. */
 	if (readl(md->regs) & BIT(1)) return -EBUSY;
-	ret = dma_set_mask_and_coherent(acpu->dev, DMA_BIT_MASK(32));
+	ret = dma_set_mask_and_coherent(acpu->dev, DMA_BIT_MASK(31));
 	if (ret) return ret;
 	md->buffer = dmam_alloc_coherent(acpu->dev, ACPU_MD_BYTES, &md->dma, GFP_KERNEL);
 	if (!md->buffer) return -ENOMEM;
-	if (md->dma > U32_MAX - ACPU_MD_BYTES || (md->dma & 15)) return -ERANGE;
+	if (md->dma > 0x7fffffff - ACPU_MD_BYTES || (md->dma & 15)) return -ERANGE;
 	return 0;
 }
 
@@ -123,7 +123,7 @@ static int acpu_md_selftest(struct rtd_acpu *acpu, struct acpu_md *md)
 			   md->dma, ACPU_MD_DATA_BYTES);
 	if (ret) return ret;
 	for (i = 0; i < ACPU_MD_DATA_BYTES / sizeof(*data); i++) {
-		if (verify[i] == data[i]) continue;
+		if (verify[i] == (0x13579bdf ^ (u32)i * 0x01020408) && data[i] == verify[i]) continue;
 		dev_err(acpu->dev, "MD RAM check failed: word=%zu expected=%08x actual=%08x\n",
 			i, data[i], verify[i]);
 		return -EIO;
@@ -132,31 +132,4 @@ static int acpu_md_selftest(struct rtd_acpu *acpu, struct acpu_md *md)
 	return 0;
 }
 
-static int acpu_write_code(struct rtd_acpu *acpu, struct acpu_md *md,
-			   u32 offset, const u32 *words, size_t count)
-{
-	__be32 *data = md->buffer;
-	__be32 *verify = md->buffer + ACPU_MD_DATA_BYTES;
-	size_t bytes, i;
-	int ret;
-
-	if (!count || count > ACPU_MD_DATA_BYTES / sizeof(*words) ||
-	    offset < 0x80 || (offset & 3)) return -EINVAL;
-	bytes = count * sizeof(*words);
-	if (offset > 0x3000 - bytes) return -EINVAL;
-	for (i = 0; i < count; i++) data[i] = cpu_to_be32(words[i]);
-	memset(verify, 0, bytes);
-	/* Finish the write before submitting its separate readback command. */
-	ret = acpu_md_copy(acpu, md, offset, md->dma, bytes);
-	if (ret) return ret;
-	ret = acpu_md_copy(acpu, md, md->dma + ACPU_MD_DATA_BYTES, offset, bytes);
-	if (ret) return ret;
-	for (i = 0; i < count; i++) {
-		if (be32_to_cpu(verify[i]) == words[i]) continue;
-		dev_err(acpu->dev, "ACPU code mismatch at %x: expected=%08x actual=%08x\n",
-			offset + (u32)i * 4, words[i], be32_to_cpu(verify[i]));
-		return -EIO;
-	}
-	return 0;
-}
 #endif

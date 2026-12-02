@@ -24,6 +24,8 @@ class Mips:
         self.cp0 = {12: 0x00400000, 15: prid}
         self.ext = {}
         self.stores = []
+        self.memory = {}
+        self.bad_store = False
         self.pending = None
 
     def step(self):
@@ -44,6 +46,10 @@ class Mips:
                 self.reg[rd] = self.reg[rs] | self.reg[rt]
             elif fn == 36:
                 self.reg[rd] = self.reg[rs] & self.reg[rt]
+            elif fn == 15:
+                pass
+            elif fn == 8:
+                self.pending = self.reg[rs]
             elif fn == 9:
                 self.reg[rd] = self.pc+8
                 self.pending = self.reg[rs]
@@ -58,8 +64,14 @@ class Mips:
                 self.ext[rd] = self.reg[rt]
             else:
                 raise AssertionError(hex(word))
+        elif op == 9:
+            self.reg[rt] = (self.reg[rs]+signed)&0xffffffff
+        elif op == 35:
+            self.reg[rt] = self.memory.get((self.reg[rs]+signed)&0xffffffff, 0)
         elif op == 43:
-            self.stores.append(((self.reg[rs]+signed)&0xffffffff, self.reg[rt]))
+            address = (self.reg[rs]+signed)&0xffffffff
+            self.stores.append((address, self.reg[rt]))
+            self.memory[address] = self.reg[rt] ^ (1 if self.bad_store and address < 0xa0003000 else 0)
         elif op in (4, 5):
             equal = self.reg[rs] == self.reg[rt]
             if equal == (op == 4):
@@ -126,7 +138,7 @@ class AcpuStartup(unittest.TestCase):
             self.assertLessEqual(len(words)*4, capacity)
             self.assertTrue(all(0 <= word <= 0xffffffff for word in words))
 
-    def test_rom_jump_is_armed_only_after_valid_code_readback(self):
+    def test_md_ram_copy_requires_completion_and_correct_data(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             shutil.copytree(ROOT/'src/linux/peripherals/drivers/sound', work/'sound')
@@ -134,10 +146,7 @@ class AcpuStartup(unittest.TestCase):
                             ROOT/'src/linux/media/firmware-display.patch'],
                            cwd=work, check=True, stdout=subprocess.DEVNULL)
             source = (work/'sound/realtek-rtd129x-acpu/acpu-rpc.c').read_text()
-            actual = source[source.index('#include "acpu-md.h"'):
-                            source.index('/* Explicit Linux startup:')]
-            actual = actual.replace('#include "acpu-md.h"',
-                                    (ROOT/'src/linux/media/acpu-md.h').read_text())
+            actual = (ROOT/'src/linux/media/acpu-md.h').read_text()
             header = (ROOT/'src/linux/media/acpu-start.h').read_text()
             harness = r'''
 #include <assert.h>
@@ -160,7 +169,7 @@ typedef uint64_t dma_addr_t;
 #define PTR_ERR(p) ((int)(intptr_t)(p))
 #define IORESOURCE_MEM 1
 #define GFP_KERNEL 0
-#define DMA_BIT_MASK(x) UINT32_MAX
+#define DMA_BIT_MASK(x) ((1ull << (x))-1)
 #define THIS_MODULE 0
 #define dev_info(...) ((void)0)
 #define dev_err(...) ((void)0)
@@ -177,7 +186,7 @@ static struct clk clock;
 static unsigned char ddr[0x3000], buffer[4096];
 static u32 regs[9];
 static int region_error, lookup_error, map_error, corrupt_ram, write_error, read_error, corrupt_jump;
-static int md_busy, md_timeout, md_status_error, bad_pointer, stop_error, allocation_error, bad_dma, reset_error, clock_error;
+static int md_timeout, md_status_error, bad_pointer, stop_error, allocation_error, bad_dma, reset_error, clock_error;
 static int missing_completion, fifo_stuck, dma_no_data, counter_map_error;
 static unsigned int writes, reads, io_writes, transfers, pins;
 #define resource_size(r) ((r)->end - (r)->start + 1)
@@ -205,7 +214,7 @@ static struct clk *devm_clk_get(struct device *dev, const char *name) {
 static int clk_prepare_enable(struct clk *c) { return clock_error ? -EIO : 0; }
 static void clk_disable_unprepare(struct clk *c) {}
 static int devm_add_action_or_reset(struct device *dev, void (*action)(void *), void *data) { return 0; }
-static int dma_set_mask_and_coherent(struct device *dev, uint64_t mask) { assert(mask == UINT32_MAX); return 0; }
+static int dma_set_mask_and_coherent(struct device *dev, uint64_t mask) { assert(mask == 0x7fffffff); return 0; }
 static void *dmam_alloc_coherent(struct device *dev, size_t size, dma_addr_t *address, int flags) {
  assert(size <= sizeof(buffer)); *address = bad_dma ? UINT32_MAX-100 : 0x100000; return allocation_error ? 0 : buffer;
 }
@@ -250,69 +259,87 @@ static void writel(u32 value, void *address) {
 '''
             cases = r'''
 static void reset_all(struct rtd_acpu *acpu) {
- memset(ddr,0,sizeof(ddr)); memset(buffer,0,sizeof(buffer)); memset(regs,0,sizeof(regs));
- iso.value=writes=reads=io_writes=transfers=pins=0; acpu->resources_retained=false;
- reserved=(struct resource){0,0x2fff}; md_resource=(struct resource){0x9800b000,0x9800b01f};
- region_error=lookup_error=map_error=corrupt_ram=write_error=read_error=corrupt_jump=0;
- md_busy=md_timeout=md_status_error=bad_pointer=stop_error=allocation_error=bad_dma=reset_error=clock_error=0;
+ memset(buffer,0,sizeof(buffer)); memset(regs,0,sizeof(regs));
+ transfers=pins=io_writes=0; acpu->resources_retained=false;
+ map_error=corrupt_ram=md_timeout=md_status_error=bad_pointer=stop_error=allocation_error=bad_dma=reset_error=clock_error=0;
  missing_completion=fifo_stuck=dma_no_data=counter_map_error=0;
 }
 int main(void) {
  struct platform_device pdev={0}; struct rtd_acpu acpu={&pdev.dev}; struct acpu_md md;
  reset_all(&acpu);
- assert(acpu_prepare_entry(&acpu,&crt) == 0);
- assert(writes == 1 && reads == 1 && iso.value == 0xa0002000);
- assert(ddr[0x2000] == 0x40 && ddr[0x2001] == 0x10 && ddr[0x2002] == 0x60 && ddr[0x2003] == 0);
- assert(transfers == 9 && pins == 1 && acpu.resources_retained);
- for (int fault=0; fault<16; ++fault) {
+ assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == 0);
+ assert(transfers == 1 && pins == 1 && acpu.resources_retained);
+ for (int fault=0; fault<13; ++fault) {
   reset_all(&acpu);
-  if (fault == 0) region_error=-ENOENT;
-  if (fault == 1) reserved.end=0x1fff;
-  if (fault == 2) lookup_error=1;
-  if (fault == 3) map_error=1;
-  if (fault == 4) clock_error=1;
-  if (fault == 5) reset_error=1;
-  if (fault == 6) regs[0]=BIT(1);
-  if (fault == 7) allocation_error=1;
-  if (fault == 8) bad_dma=1;
-  if (fault == 9) md_timeout=1;
-  if (fault == 10) md_status_error=1;
-  if (fault == 11) bad_pointer=1;
-  if (fault == 12) stop_error=1;
-  if (fault == 13) corrupt_ram=1;
-  if (fault == 14) write_error=1;
-  if (fault == 15) corrupt_jump=1;
-  assert(acpu_prepare_entry(&acpu,&crt) < 0);
-  if (fault <= 13) assert(writes == 0 && iso.value == 0);
-  if (fault <= 8) assert(transfers == 0 && pins == 0 && !acpu.resources_retained);
-  if (fault >= 9) assert(pins == 1 && acpu.resources_retained);
+  if (fault == 0) map_error=1;
+  if (fault == 1) clock_error=1;
+  if (fault == 2) reset_error=1;
+  if (fault == 3) regs[0]=BIT(1);
+  if (fault == 4) allocation_error=1;
+  if (fault == 5) bad_dma=1;
+  if (fault == 6) counter_map_error=1;
+  if (fault == 7) md_timeout=1;
+  if (fault == 8) md_status_error=1;
+  if (fault == 9) bad_pointer=1;
+  if (fault == 10) stop_error=1;
+  if (fault == 11) corrupt_ram=1;
+  if (fault == 12) dma_no_data=1;
+  int ret=acpu_md_prepare(&acpu,&crt,&md);
+  if (!ret) ret=acpu_md_selftest(&acpu,&md);
+  assert(ret < 0);
+  if (fault <= 6) assert(pins == 0 && transfers == 0);
+  else assert(pins == 1 && acpu.resources_retained);
  }
- /* A consumed queue does not prove that its copy completed. */
  reset_all(&acpu); missing_completion=1;
- assert(acpu_prepare_entry(&acpu,&crt) == -ETIMEDOUT);
- assert(writes == 0 && transfers == 1 && pins == 1);
- assert(ddr[0x80] == 0);
+ assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == -ETIMEDOUT);
  reset_all(&acpu); fifo_stuck=1;
- assert(acpu_prepare_entry(&acpu,&crt) == -ETIMEDOUT && writes == 0);
- reset_all(&acpu); dma_no_data=1;
- assert(acpu_prepare_entry(&acpu,&crt) == -EIO && writes == 0);
- assert(transfers == 1 && ddr[0x80] == 0);
- reset_all(&acpu); counter_map_error=1;
- assert(acpu_prepare_entry(&acpu,&crt) == -EBUSY && pins == 0);
- /* The completed counter wraps at 16 bits. */
+ assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == -ETIMEDOUT);
  reset_all(&acpu); regs[8]=0xffff;
- assert(acpu_prepare_entry(&acpu,&crt) == 0 && regs[8] == 8);
- reset_all(&acpu); assert(acpu_md_prepare(&acpu,&crt,&md) == 0);
- assert(acpu_write_code(&acpu,&md,0x2000,acpu_entry_words,0) == -EINVAL);
- assert(acpu_write_code(&acpu,&md,0x2000,acpu_entry_words,65) == -EINVAL);
- assert(acpu_write_code(&acpu,&md,0x20,acpu_entry_words,1) == -EINVAL);
- assert(acpu_write_code(&acpu,&md,0x2001,acpu_entry_words,1) == -EINVAL);
- assert(acpu_write_code(&acpu,&md,0x2ffc,acpu_entry_words,2) == -EINVAL);
- assert(io_writes == 0 && pins == 0);
+ assert(acpu_md_prepare(&acpu,&crt,&md) == 0 && acpu_md_selftest(&acpu,&md) == 0);
+ assert(regs[8] == 0);
  return 0;
 }
 '''
             c = work/'rom-test.c'
-            c.write_text(harness+header+actual+cases)
-            subprocess.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-o', work/'rom-test', c], check=True)
+            c.write_text(harness+actual+cases)
+            subprocess.run(['cc', '-std=gnu11', '-Wall', '-Werror', '-Wno-unused-function', '-o', work/'rom-test', c], check=True)
             subprocess.run([work/'rom-test'], check=True)
+
+    def test_mips_bootstrap_verifies_copies_and_waits_for_linux(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            c = work/'bootstrap.c'
+            c.write_text('#include <stdint.h>\n#include <stddef.h>\n#include <stdio.h>\n'
+                         'typedef uint32_t u32;\n#define ARRAY_SIZE(a) (sizeof(a)/sizeof(a[0]))\n'
+                         +(ROOT/'src/linux/media/acpu-start.h').read_text()
+                         +(ROOT/'src/linux/media/acpu-bootstrap.h').read_text()
+                         +'int main(void) { u32 words[128]; size_t n=acpu_boot_program(words); '
+                         'for(size_t i=0;i<n;i++) printf("%08x\\n",words[i]); return 0; }\n')
+            subprocess.run(['cc','-Wall','-Werror','-o',work/'bootstrap',c],check=True)
+            result = subprocess.check_output([work/'bootstrap'],text=True)
+            words = [int(line,16) for line in result.splitlines()]
+            self.assertLessEqual(len(words),128)
+            for corrupt in (False,True):
+                cpu = Mips(0xafdfe000,words)
+                cpu.bad_store = corrupt
+                for source, name in ((0x400,'acpu_redirect_words'),(0x500,'acpu_dispatch_words'),
+                                     (0x600,'acpu_vector_words'),(0x700,'acpu_entry_words')):
+                    for i,word in enumerate(program(name)):
+                        cpu.memory[0xafdfe000+source+i*4]=word
+                for _ in range(5000):
+                    cpu.step()
+                    if cpu.memory.get(0xafdff000): break
+                self.assertEqual(cpu.memory.get(0xafdff000),0x4641494c if corrupt else 0x4d495053)
+                for _ in range(30): cpu.step()
+                self.assertIn(cpu.pc,cpu.code)
+                cpu.memory[0xafdff004]=0x4d495053
+                for _ in range(30):
+                    if cpu.pc not in cpu.code: break
+                    cpu.step()
+                if corrupt:
+                    self.assertIn(cpu.pc,cpu.code)
+                else:
+                    self.assertEqual(cpu.pc,0xa0002000)
+                    for dest,name in ((0x80,'acpu_redirect_words'),(0x100,'acpu_dispatch_words'),
+                                      (0x1900,'acpu_vector_words'),(0x2000,'acpu_entry_words')):
+                        self.assertEqual([cpu.memory[0xa0000000+dest+i*4] for i in range(len(program(name)))],program(name))

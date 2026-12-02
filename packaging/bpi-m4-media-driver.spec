@@ -2,7 +2,7 @@
 %global _buildshell /bin/bash
 Name: bpi-m4-media-driver
 Version: 1
-Release: 1.fc45
+Release: 2.fc45
 Summary: BPI-M4 ACPU driver for the current Media kernel
 License: GPL-2.0-or-later
 ExclusiveArch: aarch64
@@ -12,7 +12,7 @@ Source2: kernel-release
 Source3: kernel-devel-input.json
 Source4: bpi-m4-media-driver.tar.gz
 Source99: bpi-build-id
-%global bpi_kernel_release %(cat %{SOURCE2})
+%global bpi_kernel_release KERNEL_ABI
 Requires: kernel-uname-r = %{bpi_kernel_release}
 Requires(posttrans): kmod
 Requires(postun): kmod
@@ -54,6 +54,7 @@ printf 'ACPU module built for kernel ABI: %%s\n' "$release"
 
 %install
 install -Dpm0644 sound/realtek-rtd129x-acpu/rtd129x-acpu.ko %{buildroot}/usr/lib/modules/%{bpi_kernel_release}/updates/bpi-m4/rtd129x-acpu.ko
+install -Dpm0644 startup-provenance.json %{buildroot}%{_datadir}/doc/%{name}/startup-provenance.json
 install -Dpm0644 %{SOURCE3} %{buildroot}%{_datadir}/doc/%{name}/kernel-devel-input.json
 install -Dpm0644 %{SOURCE99} %{buildroot}%{_datadir}/doc/%{name}/build-id
 
@@ -67,6 +68,5 @@ fi
 
 %files
 %license COPYING
-%doc startup-provenance.json
 %doc %{_datadir}/doc/%{name}
 /usr/lib/modules/%{bpi_kernel_release}/updates/bpi-m4/rtd129x-acpu.ko
