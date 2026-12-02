@@ -19,6 +19,7 @@ bpi-m4-mode status
 Check DNF and scriptlet errors before rebooting.
 Keep a working kernel fallback.
 An update advances the selected mode to its newest complete bundle.
+Selection compares the release prefix and numeric revision before the build hash.
 Installing another mode does not change the selected mode.
 Kernel transactions do not write SPI or repartition storage.
 

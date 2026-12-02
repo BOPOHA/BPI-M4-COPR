@@ -79,6 +79,42 @@ class KernelUpdates(unittest.TestCase):
         self.command('remove', media)
         self.assertIn('DEFAULT '+self.second+'\n', self.menu)
 
+    def test_numeric_revisions_with_mixed_hash_prefixes(self):
+        older_server = '7.3.5-bpi_m4_fc_p10.r9.111111111111'
+        newer_server = '7.3.5-bpi_m4_fc_p10.r10.aaaaaaaaaaaa'
+        older_media = '7.3.5-bpi_m4_fc_p14_media.r14.55a3836da892'
+        newer_media = '7.3.5-bpi_m4_fc_p14_media.r15.fd1995276127'
+        for release, profile in ((older_server, 'server'), (newer_server, 'server'),
+                                 (older_media, 'media'), (newer_media, 'media')):
+            self.kernel(release, profile)
+        self.command('add', older_server)
+        self.command('add', older_media)
+        self.command('set-mode', 'media')
+        self.command('add', newer_server)
+        self.assertIn('DEFAULT '+older_media+'\n', self.menu)
+        self.command('add', newer_media)
+        self.assertIn('DEFAULT '+newer_media+'\n', self.menu)
+        self.command('set-mode', 'server')
+        self.assertIn('DEFAULT '+newer_server+'\n', self.menu)
+        self.command('set-mode', 'media')
+        self.assertIn('DEFAULT '+newer_media+'\n', self.menu)
+        self.command('add', older_media)
+        self.assertIn('DEFAULT '+newer_media+'\n', self.menu)
+        self.command('remove', newer_media)
+        self.assertIn('DEFAULT '+older_media+'\n', self.menu)
+
+    def test_kernel_version_precedes_the_package_revision(self):
+        older = '7.3.5-bpi_m4_fc_p10.r99.ffffffffffff'
+        newer = '7.3.6-bpi_m4_fc_p10.r1.111111111111'
+        self.kernel(older, 'server')
+        self.kernel(newer, 'server')
+        self.command('add', older)
+        self.command('add', newer)
+        self.command('set-mode', 'server')
+        self.assertIn('DEFAULT '+newer+'\n', self.menu)
+        self.command('remove', newer)
+        self.assertIn('DEFAULT '+older+'\n', self.menu)
+
     def test_profile_corruption_preserves_boot_selection(self):
         media = '7.3.5-bpi_m4_fc_p14_media.r3.cccccccccccc'
         self.kernel(self.first)
