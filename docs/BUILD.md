@@ -3,6 +3,10 @@
 COPR is the release build service for this repository.
 It pulls Git and creates the SRPM internally with method `make_srpm`.
 The native build chroot is `fedora-45-aarch64` in `vorona/bpi-m4`.
+The same project also builds the host recovery CLI for `x86_64`.
+`make configure` excludes `*-x86_64` for each board package.
+Keep this package limit when you change COPR source settings.
+A separate COPR project is not needed.
 
 ## Configure sources
 
@@ -53,6 +57,12 @@ Build and publish `bpi-m4-spi-devel` before `bpi-m4-spi`.
 The firmware SPEC uses the development RPM as a build dependency.
 Board users install only `bpi-m4-spi` and `bpi-m4-spi-tools`.
 The updater retains required early boot components from the board.
+
+The separate [recovery repository](https://github.com/BOPOHA/BPI-M4-SPI-recovery)
+provides `bpi-m4-spi-recovery` for the recovery computer.
+It uses Git `main` and `make_srpm` in the same project.
+Its native Fedora 45 builds use both `x86_64` and `aarch64`.
+The RPM includes a udev rule. It contains no vendor firmware or board backups.
 
 ## Update inputs
 

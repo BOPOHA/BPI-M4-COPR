@@ -1,5 +1,5 @@
 #!/usr/bin/bash
-# Reconcile default package sources with the checked-in Git pull configuration.
+# Set package sources and build limits from the Git configuration.
 set -Eeuo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd "$repo"
@@ -10,6 +10,7 @@ project=$(jq -er .project "$config")
 url=$(jq -er .clone_url "$config")
 commit=$(jq -er .committish "$config")
 method=$(jq -er .method "$config")
+denylist=$(jq -er '.chroot_denylist | join(",")' "$config")
 existing=$("$cli" list-packages "$project")
 while IFS=$'\t' read -r name spec; do
     action=add-package-scm
@@ -17,5 +18,6 @@ while IFS=$'\t' read -r name spec; do
         action=edit-package-scm
     fi
     "$cli" "$action" "$project" --name "$name" --clone-url "$url" \
-        --commit "$commit" --spec "$spec" --type git --method "$method" --webhook-rebuild off
+        --commit "$commit" --spec "$spec" --type git --method "$method" --webhook-rebuild off \
+        --chroot-denylist "$denylist"
 done < <(jq -r '.packages[] | [.name,.spec] | @tsv' "$config")
