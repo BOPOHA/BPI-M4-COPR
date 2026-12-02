@@ -29,7 +29,15 @@
     {
       "path": "u-boot-rtk/arch/arm/include/asm/arch-rtd1395/rbus/iso_reg.h",
       "sha256": "ca123348a5824921ac9f693e658440f3f83481e11003c9f92c370b9b957201c3"
+    },
+    {
+      "path": "u-boot-rtk/arch/arm/cpu/armv8/rtd1395/md.c",
+      "sha256": "b4f67a84da5adb3e15faa2b37e737a934e644fc607e8c0a9a69431fe1d6cca55"
+    },
+    {
+      "path": "u-boot-rtk/arch/arm/include/asm/arch-rtd1395/rbus/md_reg.h",
+      "sha256": "24449950286e453e9c52552d15dc6cdb0ed9330d4d9624e8acaa3e4ffbbb5385"
     }
   ],
-  "adaptation": "Source-defined MIPS entry and exception instructions in acpu-start.h, with the RTD1395 ISO ROM jump register; no vendor binary included."
+  "adaptation": "Source-defined MIPS entry and exception instructions, with bounded MD copies below the ARM ROM mapping and the RTD1395 ISO ROM jump register; no vendor binary included."
 }

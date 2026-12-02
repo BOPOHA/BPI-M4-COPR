@@ -108,7 +108,9 @@ names use that revision as the ABI identity. The manifest and package provenance
 retain the recipe ID. Keep the required Fedora options in both kernel profiles.
 
 The Media driver installs MIPS entry code and exception vectors from source
-in reserved RAM before ACPU startup. `startup-provenance.json` records the
+in reserved RAM before ACPU startup. The MD copy engine reaches DDR below
+the ARM boot ROM mapping. Direct ARM writes cannot prepare this DDR range.
+Verify each write with an MD copy back to an owned coherent buffer. `startup-provenance.json` records the
 reference sources. Keep these regions outside Linux memory allocation.
 
 The Media driver selects the RAM entry through `ISO_RESERVED_USE_3` before

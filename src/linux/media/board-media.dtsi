@@ -15,6 +15,9 @@
     };
 };
 &acpu {
+    reg = <0x1a104 0xc>, <0xb000 0x20>;
+    clocks = <&crt_clk 20>;
+    clock-names = "md";
     status = "okay";
     realtek,crt = <&crt>;
     realtek,iso = <&iso>;

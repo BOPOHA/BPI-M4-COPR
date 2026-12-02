@@ -29,10 +29,13 @@ Original source copyright and license notices are retained.
   *
   * The rings live in a 16 KiB area whose layout the firmware hardcodes.
   * Each ring has a record of five words -- buffer, start, end, in, out --
-@@ -29,6 +30,11 @@
+@@ -29,6 +30,14 @@
   * Firmware may print to the shared UART. This pilot leaves its debug data
   * unchanged and requires physical reset after uncertain RPC/DMA.
   */
++#include <linux/clk.h>
++#include <linux/dma-mapping.h>
++#include <linux/iopoll.h>
 +#include <crypto/hash.h>
 +#include <crypto/sha2.h>
 +#include <linux/firmware.h>
@@ -41,7 +44,7 @@ Original source copyright and license notices are retained.
  #include <linux/auxiliary_bus.h>
  #include <linux/delay.h>
  #include <linux/genalloc.h>
-@@ -44,6 +50,7 @@
+@@ -44,6 +53,7 @@
  #include <linux/workqueue.h>
  
  #include "rtd129x-acpu.h"
@@ -49,7 +52,7 @@ Original source copyright and license notices are retained.
  
  /* SB2 CPU_INT and CPU_INT_EN */
  #define RPC_INT			0x0
-@@ -106,6 +113,10 @@
+@@ -106,6 +116,10 @@
  
  #define CALL_TIMEOUT		msecs_to_jiffies(1000)
  
@@ -60,40 +63,28 @@ Original source copyright and license notices are retained.
  static bool activate;
  module_param(activate, bool, 0444);
  MODULE_PARM_DESC(activate, "Explicitly activate unvalidated audio/HDMI RPC; requires firmware already started");
-@@ -123,6 +134,7 @@
+@@ -123,6 +137,7 @@
  	void __iomem *ring;
  	u32 ring_size;
  	bool failed;
-+	bool fw_launch_attempted;
++	bool resources_retained;
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +722,198 @@
+@@ -710,6 +725,188 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
 +}
 +
-+/* Install source-defined MIPS instructions before the ACPU boot ROM runs. */
-+static int acpu_write_code(void __iomem *base, u32 offset,
-+                           const u32 *words, size_t count)
-+{
-+ size_t i;
-+ for (i = 0; i < count; i++)
-+  writel(cpu_to_be32(words[i]), base + offset + i * sizeof(u32));
-+ wmb();
-+ for (i = 0; i < count; i++)
-+  if (be32_to_cpu(readl(base + offset + i * sizeof(u32))) != words[i])
-+   return -EIO;
-+ return 0;
-+}
++#include "acpu-md.h"
 +
-+static int acpu_prepare_entry(struct rtd_acpu *acpu)
++static int acpu_prepare_entry(struct rtd_acpu *acpu, struct regmap *crt)
 +{
 + struct resource vectors;
 + struct regmap *iso;
 + unsigned int jump;
-+ void __iomem *entry;
++ struct acpu_md md;
 + int ret;
 +
 + ret = acpu_region(acpu, "vectors", &vectors);
@@ -102,12 +93,12 @@ Original source copyright and license notices are retained.
 +  return dev_err_probe(acpu->dev, -EINVAL, "Invalid ACPU code reservation\n");
 + iso = syscon_regmap_lookup_by_phandle(acpu->dev->of_node, "realtek,iso");
 + if (IS_ERR(iso)) return PTR_ERR(iso);
-+ entry = devm_ioremap(acpu->dev, vectors.start, resource_size(&vectors));
-+ if (!entry) return -ENOMEM;
-+ ret = acpu_write_code(entry, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
-+       acpu_write_code(entry, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:
-+       acpu_write_code(entry, 0x1900, acpu_vector_words, ARRAY_SIZE(acpu_vector_words)) ?:
-+       acpu_write_code(entry, 0x2000, acpu_entry_words, ARRAY_SIZE(acpu_entry_words));
++ ret = acpu_md_prepare(acpu, crt, &md);
++ if (ret) return ret;
++ ret = acpu_write_code(acpu, &md, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
++       acpu_write_code(acpu, &md, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:
++       acpu_write_code(acpu, &md, 0x1900, acpu_vector_words, ARRAY_SIZE(acpu_vector_words)) ?:
++       acpu_write_code(acpu, &md, 0x2000, acpu_entry_words, ARRAY_SIZE(acpu_entry_words));
 + if (ret) return dev_err_probe(acpu->dev, ret, "ACPU entry code readback failed\n");
 + /* RTD1395 boot ROM reads ISO_RESERVED_USE_3 before entering RAM code.
 +  * The clock remains off until firmware and RPC data are also prepared.
@@ -176,7 +167,7 @@ Original source copyright and license notices are retained.
 + ret = crypto_shash_digest(desc, fw->data, fw->size, digest);
 + kfree(desc); crypto_free_shash(tfm);
 + if (ret || memcmp(digest, expected, sizeof(expected))) { ret = -EBADMSG; goto release; }
-+ ret = acpu_prepare_entry(acpu);
++ ret = acpu_prepare_entry(acpu, crt);
 + if (ret) goto release;
 + /* IRQ and allocation pools exist, but firmware is not released yet. */
 + memset_io(acpu->fw, 0, acpu->fw_size);
@@ -229,8 +220,10 @@ Original source copyright and license notices are retained.
 + if (ret || (clock_state & BIT(4))) { ret = ret ?: -EBUSY; goto release; }
 + dev_info(acpu->dev, "releasing ACPU clock after verified secure handoff and Linux preparation\n");
 + /* Independent firmware cannot be unloaded or reclaimed until cold boot. */
-+ __module_get(THIS_MODULE);
-+ acpu->fw_launch_attempted = true;
++ if (!acpu->resources_retained) {
++  __module_get(THIS_MODULE);
++  acpu->resources_retained = true;
++ }
 + ret = regmap_update_bits(crt, 0x10, BIT(4), BIT(4));
 + if (ret) goto release;
 + ret = regmap_read(crt, 0x10, &clock_state);
@@ -267,7 +260,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +991,9 @@
+@@ -787,7 +984,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -278,24 +271,48 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -806,6 +1012,17 @@
- 	if (ret)
+@@ -807,21 +1006,38 @@
  		return ret;
  
-+
+ 
 +	if (start_rings) {
 +		ret = acpu_start_fresh(acpu);
 +		if (ret) {
-+			if (!acpu->fw_launch_attempted) return ret;
++			if (!acpu->resources_retained) return ret;
 +			WRITE_ONCE(acpu->failed, true);
 +			platform_set_drvdata(pdev, acpu);
-+			dev_err(dev, "Firmware startup failed: resources retained, no VO; physical cold boot required\n");
++			dev_err(dev, "Media startup failed: resources retained, no VO; physical cold boot required\n");
 +			return 0;
 +		}
 +	}
- 
++
  	platform_set_drvdata(pdev, acpu);
  	ret = acpu_add_adev(acpu, RTD_ACPU_PCM_NAME, &acpu->pcm);
+ 	if (ret)
+-		return ret;
++		goto failed_children;
+ 	/* HDMI audio playback, on the boards that ask for it */
+ 	if (of_property_read_bool(dev->of_node, "realtek,hdmi-audio-out")) {
+ 		ret = acpu_add_adev(acpu, RTD_ACPU_AO_NAME, &acpu->ao);
+ 		if (ret)
+-			return ret;
++			goto failed_children;
+ 	}
+ 	/* without a scanout pool the firmware shows a framebuffer of its own */
+ 	if (of_property_match_string(dev->of_node, "memory-region-names",
+ 				     "vo") < 0)
+ 		return 0;
+-	return acpu_add_adev(acpu, RTD_ACPU_VO_NAME, &acpu->vo);
++	ret = acpu_add_adev(acpu, RTD_ACPU_VO_NAME, &acpu->vo);
++	if (!ret) return 0;
++failed_children:
++	if (!acpu->resources_retained) return ret;
++	WRITE_ONCE(acpu->failed, true);
++	dev_err(dev, "Media device setup failed: resources retained; physical cold boot required\n");
++	return 0;
+ }
+ 
+ /* A physical address as the firmware wants it */
 --- a/sound/realtek-rtd129x-acpu/acpu-vo.c
 +++ b/sound/realtek-rtd129x-acpu/acpu-vo.c
 @@ -30,18 +30,21 @@
