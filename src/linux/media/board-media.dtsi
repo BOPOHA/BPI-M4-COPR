@@ -3,6 +3,10 @@
 / {
     chosen { bananapi,boot-profile = "media"; };
     reserved-memory {
+        fc_acpu_vectors: acpu-vectors@0 {
+            reg = <0x0 0x3000>;
+            no-map;
+        };
         fc_vo_pool: vo@16000000 {
             compatible = "shared-dma-pool";
             reg = <0x16000000 0x02000000>;
@@ -14,6 +18,7 @@
     status = "okay";
     realtek,crt = <&crt>;
     memory-region = <&rpc_comm>, <&rpc_ringbuf>, <&fc_audio_heap>,
-                    <&fc_media_heap>, <&fc_audio_fw>, <&fc_vo_pool>;
-    memory-region-names = "comm", "ring", "audio", "media", "firmware", "vo";
+                    <&fc_media_heap>, <&fc_audio_fw>, <&fc_vo_pool>,
+                    <&fc_acpu_vectors>, <&fc_acpu_boot>;
+    memory-region-names = "comm", "ring", "audio", "media", "firmware", "vo", "vectors", "boot";
 };

@@ -23,16 +23,16 @@ Version: 7.3.5
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
 %if %{with media}
-%global bpi_kernel_base bpi_m4_fc_p14_media
+%global bpi_kernel_base %{bpi_update_release}.bpi_m4.media
 %else
-%global bpi_kernel_base bpi_m4_fc_p10
+%global bpi_kernel_base %{bpi_update_release}.bpi_m4
 %endif
-%global bpi_kernel_release %{version}-%{bpi_kernel_base}.r%{bpi_update_release}.%{bpi_recipe}
-Release: %{bpi_update_release}.%{bpi_recipe}.bpi_m4.fc45
+%global bpi_kernel_release %{version}-%{bpi_kernel_base}
+Release: %{bpi_update_release}%{?dist}
 %global bpi_artifact_dir /usr/lib/bpi-m4/kernels/%{bpi_kernel_release}
 %global bpi_doc_dir /usr/share/doc/%{name}/%{bpi_kernel_release}
 %global bpi_license_dir /usr/share/licenses/%{name}/%{bpi_kernel_release}
-%global bpi_localversion LOCALVERSION=.r%{bpi_update_release}.%{bpi_recipe}
+%global bpi_localversion LOCALVERSION=
 %if %{with cross}
 %global bpi_cross CROSS_COMPILE=aarch64-linux-gnu-
 %else
@@ -130,6 +130,9 @@ cp -a "$port/drivers/." .
 board=arch/arm64/boot/dts/realtek/bpi-m4-fc.dts
 install -Dpm0644 "$inputs/src/linux/board.dts" "$board"
 install -pm0644 "$inputs/config/kernel.config" .config
+%if %{with media}
+install -pm0644 "$inputs/src/linux/media/acpu-start.h" sound/realtek-rtd129x-acpu/acpu-start.h
+%endif
 # Imported audio sources must exist before the conditional media patch applies.
 %autopatch -p1
 printf '\n' >>"$board"
@@ -176,8 +179,8 @@ find "$modules" -type f -name '*.ko' -exec sha256sum --zero {} + | \
   jq -Rs --arg prefix "$modules/" \
     'split("\u0000") | map(select(length > 0) | {key: (.[66:] | ltrimstr($prefix)), value: .[:64]}) | from_entries' > module-hashes.json
 jq -nS --arg release "%{bpi_kernel_release}" --arg version "%{version}" \
-  --arg config "$config_sha" --arg symvers "$symvers_sha" --slurpfile modules module-hashes.json \
-  '{release:$release, source_version:$version, config_sha256:$config, module_symvers_sha256:$symvers, modules_sha256:$modules[0], hardware_validated:false}' > "$dest/kernel-manifest.json"
+  --arg recipe "%{bpi_recipe}" --arg config "$config_sha" --arg symvers "$symvers_sha" --slurpfile modules module-hashes.json \
+  '{release:$release, source_version:$version, recipe_id:$recipe, config_sha256:$config, module_symvers_sha256:$symvers, modules_sha256:$modules[0], hardware_validated:false}' > "$dest/kernel-manifest.json"
 (cd "$dest"; sha256sum Image board.dtb kernel.config Module.symvers kernel-manifest.json >SHA256SUMS)
 (cd "$dest"; sha256sum boot-profile >>SHA256SUMS)
 install -Dpm644 COPYING "%{buildroot}%{bpi_license_dir}/COPYING"
@@ -199,6 +202,9 @@ ln -s "/usr/src/kernels/%{bpi_kernel_release}" "$modules/build"
 
 %check
 set -eo pipefail
+%if %{with media}
+test "$(fdtget -t x "%{buildroot}%{bpi_artifact_dir}/board.dtb" /reserved-memory/acpu-vectors@0 reg)" = '0 3000'
+%endif
 test "$(make -s %{bpi_make_args} kernelrelease)" = "%{bpi_kernel_release}"
 grep -Fq rtl8169_soc_driver System.map
 dest="%{buildroot}%{bpi_artifact_dir}"

@@ -41,7 +41,15 @@ Original source copyright and license notices are retained.
  #include <linux/auxiliary_bus.h>
  #include <linux/delay.h>
  #include <linux/genalloc.h>
-@@ -106,6 +112,10 @@
+@@ -44,6 +50,7 @@
+ #include <linux/workqueue.h>
+ 
+ #include "rtd129x-acpu.h"
++#include "acpu-start.h"
+ 
+ /* SB2 CPU_INT and CPU_INT_EN */
+ #define RPC_INT			0x0
+@@ -106,6 +113,10 @@
  
  #define CALL_TIMEOUT		msecs_to_jiffies(1000)
  
@@ -52,7 +60,7 @@ Original source copyright and license notices are retained.
  static bool activate;
  module_param(activate, bool, 0444);
  MODULE_PARM_DESC(activate, "Explicitly activate unvalidated audio/HDMI RPC; requires firmware already started");
-@@ -123,6 +133,7 @@
+@@ -123,6 +134,7 @@
  	void __iomem *ring;
  	u32 ring_size;
  	bool failed;
@@ -60,10 +68,49 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +721,139 @@
+@@ -710,6 +722,190 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
++}
++
++/* Install source-defined MIPS instructions before the retained boot stub runs. */
++static int acpu_write_code(void __iomem *base, u32 offset,
++                           const u32 *words, size_t count)
++{
++ size_t i;
++ for (i = 0; i < count; i++)
++  writel(cpu_to_be32(words[i]), base + offset + i * sizeof(u32));
++ wmb();
++ for (i = 0; i < count; i++)
++  if (be32_to_cpu(readl(base + offset + i * sizeof(u32))) != words[i])
++   return -EIO;
++ return 0;
++}
++
++static int acpu_prepare_entry(struct rtd_acpu *acpu)
++{
++ struct resource vectors, boot;
++ void __iomem *entry, *stub;
++ int ret;
++
++ ret = acpu_region(acpu, "vectors", &vectors) ?: acpu_region(acpu, "boot", &boot);
++ if (ret) return ret;
++ if (vectors.start != 0 || resource_size(&vectors) != 0x3000 ||
++     boot.start != 0x1fc00000 || resource_size(&boot) != 0x1000)
++  return dev_err_probe(acpu->dev, -EINVAL, "Invalid ACPU code reservation\n");
++ entry = devm_ioremap(acpu->dev, vectors.start, resource_size(&vectors));
++ stub = devm_ioremap(acpu->dev, boot.start, resource_size(&boot));
++ if (!entry || !stub) return -ENOMEM;
++ if (readl(stub) != cpu_to_be32(0x3c04d800))
++  return dev_err_probe(acpu->dev, -EINVAL, "Retained ACPU boot stub not recognized\n");
++ ret = acpu_write_code(entry, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
++       acpu_write_code(entry, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:
++       acpu_write_code(entry, 0x1900, acpu_vector_words, ARRAY_SIZE(acpu_vector_words)) ?:
++       acpu_write_code(entry, 0x2000, acpu_entry_words, ARRAY_SIZE(acpu_entry_words));
++ if (ret) return dev_err_probe(acpu->dev, ret, "ACPU entry code readback failed\n");
++ dev_info(acpu->dev, "ACPU entry and exception vectors prepared in reserved RAM\n");
++ return 0;
 +}
 +
 +/* Explicit Linux startup: validate before launching the independent ACPU.
@@ -121,6 +168,8 @@ Original source copyright and license notices are retained.
 + ret = crypto_shash_digest(desc, fw->data, fw->size, digest);
 + kfree(desc); crypto_free_shash(tfm);
 + if (ret || memcmp(digest, expected, sizeof(expected))) { ret = -EBADMSG; goto release; }
++ ret = acpu_prepare_entry(acpu);
++ if (ret) goto release;
 + /* IRQ and allocation pools exist, but firmware is not released yet. */
 + memset_io(acpu->fw, 0, acpu->fw_size);
 + memcpy_toio(acpu->fw, fw->data, fw->size);
@@ -176,6 +225,12 @@ Original source copyright and license notices are retained.
 + acpu->fw_launch_attempted = true;
 + ret = regmap_update_bits(crt, 0x10, BIT(4), BIT(4));
 + if (ret) goto release;
++ ret = regmap_read(crt, 0x10, &clock_state);
++ if (ret || !(clock_state & BIT(4))) {
++  ret = ret ?: -EIO;
++  dev_err(acpu->dev, "ACPU clock enable readback failed\n");
++  goto release;
++ }
 + /* Allow early audio firmware initialization before releasing its RPC wait.
 +  * This is a bounded diagnostic delay, not proof of firmware readiness.
 +  */
@@ -192,6 +247,10 @@ Original source copyright and license notices are retained.
 +  }
 +  msleep(10);
 + }
++ dev_err(acpu->dev, "ACPU timeout: clock=%08x int=%08x enable=%08x flag=%08x sync=%08x\n",
++         clock_state, readl(acpu->sb2 + RPC_INT), readl(acpu->sb2 + RPC_INT_EN),
++         be32_to_cpu(readl(acpu->comm + IPC_AUDIO_RPC_FLAG)),
++         be32_to_cpu(readl(acpu->comm + IPC_VO_INT_SYNC)));
 + WRITE_ONCE(acpu->failed, true);
 + ret = dev_err_probe(acpu->dev, -ETIMEDOUT, "Firmware RPC readiness timeout; require physical reset\n");
 +release:
@@ -200,7 +259,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +931,9 @@
+@@ -787,7 +983,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -211,7 +270,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -806,6 +952,17 @@
+@@ -806,6 +1004,17 @@
  	if (ret)
  		return ret;
  
@@ -555,25 +614,3 @@ Original source copyright and license notices are retained.
  	drm_client_setup(&vo->drm, NULL);
  
  	/* the DisplayPort output shows the same picture, if there is one */
---- a/sound/realtek-rtd129x-acpu/acpu-vo.h
-+++ b/sound/realtek-rtd129x-acpu/acpu-vo.h
-@@ -25,6 +25,10 @@
- 	struct rtd_acpu_buf param;	/* kernel RPC arguments and results */
- 	u32 instance;
- 	u32 context;
-+	struct rtd_acpu_buf scanout[2]; /* owned opaque ARGB, existing media heap */
-+	u32 scanout_context[2];
-+	bool scanout_used[2];
-+	unsigned int scanout_next;
- 
- 	struct vo_dp *dp;
- };
-@@ -34,7 +38,7 @@
- #define VO_KRPC_QUERY_TV_SYSTEM		35
- 
- /* VIDEO_RPC_VOUT_CONFIG_TV_SYSTEM, big-endian, as the MIPS side lays it out */
--#define VO_TV_SYSTEM_SIZE		56
-+#define VO_TV_SYSTEM_SIZE		60
- #define VO_TV_INTERFACE_TYPE		0	/* enum VO_INTERFACE_TYPE */
- #define VO_TV_STANDARD			4	/* videoInfo.standard */
- #define VO_TV_PED_TYPE			12	/* videoInfo.pedType: the DP standard */

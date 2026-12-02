@@ -67,8 +67,11 @@ bundles() {
         while IFS= read -r item; do
             [[ $item =~ ^[0-9][[:alnum:]_.+-]{0,127}$ ]] || continue
             prefix=$item revision=0
-            if [[ $item =~ ^(.+)\.r([0-9]+)\.([[:xdigit:]]{12})$ ]]; then
+            if [[ $item =~ ^([0-9][0-9.]*)-([0-9]+)\.bpi_m4(\.media)?$ ]]; then
                 prefix=${BASH_REMATCH[1]} revision=${BASH_REMATCH[2]}
+            elif [[ $item =~ ^(.+)\.r([0-9]+)\.([[:xdigit:]]{12})$ ]]; then
+                prefix=${BASH_REMATCH[1]} revision=${BASH_REMATCH[2]}
+                prefix=${prefix%%-bpi_m4_*}
             fi
             # Compare the release prefix and numeric revision before the hash.
             printf '%s\t%s\t%s\n' "$prefix" "$revision" "$item"

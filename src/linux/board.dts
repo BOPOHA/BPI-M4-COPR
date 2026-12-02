@@ -40,6 +40,6 @@
         acpu@f900000 { reg = <0x0f900000 0x00500000>; no-map; };
         idmem@10000000 { reg = <0x10000000 0x00014000>; no-map; };
         framebuffer@14200000 { reg = <0x14200000 0x00900000>; no-map; };
-        acpu-boot@1fc00000 { reg = <0x1fc00000 0x1000>; no-map; };
+        fc_acpu_boot: acpu-boot@1fc00000 { reg = <0x1fc00000 0x1000>; no-map; };
     };
 };

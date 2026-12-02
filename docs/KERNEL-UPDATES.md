@@ -19,7 +19,7 @@ bpi-m4-mode status
 Check DNF and scriptlet errors before rebooting.
 Keep a working kernel fallback.
 An update advances the selected mode to its newest complete bundle.
-Selection compares the release prefix and numeric revision before the build hash.
+Selection compares the upstream version and numeric package revision.
 Installing another mode does not change the selected mode.
 Kernel transactions do not write SPI or repartition storage.
 
@@ -62,3 +62,8 @@ An unmanaged extlinux configuration blocks automatic activation.
 
 See [build maintenance](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/BUILD.md), [boot contract](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/BOOT-CONTRACT.md), and
 [external modules](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/KERNEL-DEVEL.md).
+
+Kernel releases use `VERSION-REVISION.bpi_m4` for Server and
+`VERSION-REVISION.bpi_m4.media` for Media. Existing names remain valid.
+The package provenance and kernel manifest retain the source recipe ID.
+The upstream version takes priority over the numeric package revision.

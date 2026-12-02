@@ -16,6 +16,7 @@ Upstream sources and Fedora RPMs retain their own licenses.
 | `patches/linux/10-secondary-cpus.patch` | RTD1395 CPU entry adaptation. |
 | `patches/linux/20-sb2-barriers.patch` | JalenLin and Igor Pecovnik barrier changes. |
 | `patches/linux/30-watchdog-restart.patch` | Upstream RTD129x watchdog protocol extension. |
+| `src/linux/media/acpu-start.h` | GPL-2.0-or-later MIPS entry and exception code, adapted from the sources in `startup-provenance.json`. |
 | `src/linux/media/firmware-display.patch` | Adaptations to the attributed ACPU driver. |
 
 Retained import revisions, hashes, and vendor notices are stored beside the sources.

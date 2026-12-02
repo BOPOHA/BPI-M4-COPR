@@ -115,6 +115,34 @@ class KernelUpdates(unittest.TestCase):
         self.command('remove', newer)
         self.assertIn('DEFAULT '+older+'\n', self.menu)
 
+    def test_short_names_migrate_and_keep_fallbacks(self):
+        server = '7.3.5-16.bpi_m4'
+        media = '7.3.5-16.bpi_m4.media'
+        old_media = '7.3.5-bpi_m4_fc_p14_media.r15.fd1995276127'
+        self.kernel(self.first, 'server')
+        self.kernel(old_media, 'media')
+        self.command('add', self.first)
+        self.command('add', old_media)
+        self.command('set-mode', 'media')
+        self.kernel(server, 'server')
+        self.command('add', server)
+        self.assertIn('DEFAULT '+old_media+'\n', self.menu)
+        self.kernel(media, 'media')
+        self.command('add', media)
+        self.assertIn('DEFAULT '+media+'\n', self.menu)
+        self.command('set-mode', 'server')
+        self.assertIn('DEFAULT '+server+'\n', self.menu)
+        self.command('set-mode', 'media')
+        self.command('add', old_media)
+        self.assertIn('DEFAULT '+media+'\n', self.menu)
+        self.command('remove', media)
+        self.assertIn('DEFAULT '+old_media+'\n', self.menu)
+        newer = '7.3.6-1.bpi_m4'
+        self.kernel(newer, 'server')
+        self.command('add', newer)
+        self.command('set-mode', 'server')
+        self.assertIn('DEFAULT '+newer+'\n', self.menu)
+
     def test_profile_corruption_preserves_boot_selection(self):
         media = '7.3.5-bpi_m4_fc_p14_media.r3.cccccccccccc'
         self.kernel(self.first)
@@ -274,14 +302,14 @@ class KernelUpdates(unittest.TestCase):
         spec = ROOT/'packaging/bpi-m4-kernel.spec'
         provides = subprocess.check_output([*command, '--provides', spec], text=True)
         self.assertIn('installonlypkg(kernel)', provides)
-        self.assertIn('kernel-uname-r = 7.3.5-bpi_m4_fc_p10.r2.0123456789ab', provides)
+        self.assertIn('kernel-uname-r = 7.3.5-2.bpi_m4', provides)
         native = subprocess.check_output([*command, '--without', 'cross', '--buildrequires', spec], text=True)
         self.assertNotIn('gcc-aarch64-linux-gnu', native)
         cross = subprocess.check_output([*command, '--with', 'cross', '--buildrequires', spec], text=True)
         self.assertIn('gcc-aarch64-linux-gnu', cross)
         (sources/'bpi-build-profile').write_text('media\n')
         media = subprocess.check_output([*command, '--provides', spec], text=True)
-        self.assertIn('kernel-uname-r = 7.3.5-bpi_m4_fc_p14_media.r2.0123456789ab', media)
+        self.assertIn('kernel-uname-r = 7.3.5-2.bpi_m4.media', media)
         self.assertIn('bpi-m4-kernel-mode(media)', media)
         conflicts = subprocess.check_output([*command, '--conflicts', spec], text=True)
         self.assertEqual(conflicts, '')
@@ -324,7 +352,7 @@ class KernelUpdates(unittest.TestCase):
                 shlex.quote(str(BOOTCTL))+' --root '+shlex.quote(str(self.root)))
             hooks = hooks.replace('/run/bpi-m4-kernel-updates',
                 str(self.root/'run/bpi-m4-kernel-updates'))
-            release = '7.3.5-bpi_m4_fc_p10.r'+str(revision)+'.0123456789ab'
+            release = '7.3.5-'+str(revision)+'.bpi_m4'
             releases.append(release)
             dest = str(self.root/'usr/lib/bpi-m4/kernels'/release)
             modules = str(self.root/'usr/lib/modules'/release)

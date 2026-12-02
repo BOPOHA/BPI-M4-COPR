@@ -102,3 +102,11 @@ A successful build does not establish hardware behavior after a code change.
 `make test` runs local regressions when development tools are available.
 Run compilation and release checks in COPR.
 `make clean` removes generated files and bytecode.
+
+Do not reuse a kernel revision after changing its recipe. Short kernel release
+names use that revision as the ABI identity. The manifest and package provenance
+retain the recipe ID. Keep the required Fedora options in both kernel profiles.
+
+The Media driver installs MIPS entry code and exception vectors from source
+in reserved RAM before ACPU startup. `startup-provenance.json` records the
+reference sources. Keep these regions outside Linux memory allocation.

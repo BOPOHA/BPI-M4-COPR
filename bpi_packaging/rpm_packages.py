@@ -138,13 +138,10 @@ def prepare_kernel(profile):
     work = fresh_workspace(name)
     # Keep upstream bytes intact in the SRPM; all preparation runs in %prep.
     shutil.copy2(archive, work/'SOURCES'/archive.name)
-    fragment = ROOT/('src/linux/media/media.config' if profile == 'media' else 'src/linux/peripherals/fc.config')
-    local = re.search(r'^CONFIG_LOCALVERSION="(.*)"$', fragment.read_text(), re.M)[1]
     revision = (ROOT/'packaging/kernel-update-release').read_text().strip()
     if not re.fullmatch(r'[1-9][0-9]*', revision):
         raise ValueError('kernel-update-release must be a positive integer')
-    release = item['version']+'-'+local.lstrip('-').replace('-', '_')
-    release += '.r'+revision+'.'+fingerprint(expected)[:12]
+    release = item['version']+'-'+revision+'.bpi_m4'+('.media' if profile == 'media' else '')
     (work/'SOURCES/kernel-update-release').write_text(revision+'\n')
     tools = work/'prepared/bpi-m4-kernel-inputs'
     shutil.copytree(ROOT/'src/linux', tools/'src/linux')

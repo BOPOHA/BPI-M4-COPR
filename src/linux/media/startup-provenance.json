@@ -1,0 +1,23 @@
+{
+  "repository": "https://github.com/BPI-SINOVOIP/BPI-M4-bsp",
+  "commit": "25f5b88ec4ba34029f964693dc34028b26e6c67c",
+  "files": [
+    {
+      "path": "u-boot-rtk/image/rtd1395/src/a_entry.S",
+      "sha256": "3a281fe0c47d1d6b2400443118c68a8023dcfd65bfecbb0ea05b4c4dc628c0e5"
+    },
+    {
+      "path": "u-boot-rtk/image/rtd1395/src/exc_redirect.S",
+      "sha256": "0aaaec092f134b4891abb11327fe89ed8b2f0e60f17f41d53eafb126dac6f959"
+    },
+    {
+      "path": "u-boot-rtk/image/rtd1395/src/exc_dispatch.S",
+      "sha256": "52041a8cb02f13cc5fd359d0c28aa3a5394f6923875d2267b1d46c43d700eff4"
+    },
+    {
+      "path": "u-boot-rtk/image/rtd1395/src/ros_bootvector.S",
+      "sha256": "30992794ac751adc02a54254df964ab6401e1a0b63d8be4ded0f8478f37f5231"
+    }
+  ],
+  "adaptation": "Source-defined MIPS entry and exception instructions in acpu-start.h; no vendor binary included."
+}

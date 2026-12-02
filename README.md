@@ -56,6 +56,8 @@ See [build and release maintenance](docs/BUILD.md).
 
 ## Use and support
 
+See the [roadmap](docs/ROADMAP.md) for work and test requirements.
+
 - [First boot and SD expansion](docs/FIRST-BOOT.md).
 - [Kernel updates and fallback selection](docs/KERNEL-UPDATES.md).
 - [Server and Media selection](docs/MODES.md).
