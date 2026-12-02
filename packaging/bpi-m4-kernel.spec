@@ -152,9 +152,11 @@ unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
 test '%{_target_cpu}' = aarch64
 scripts/config --set-str LOCALVERSION '-%{bpi_kernel_base}'
 make %{bpi_make_args} olddefconfig
+required_failed=0
 while IFS= read -r option; do
-  grep -Fxq -- "$option" .config || { echo "Unresolved required kernel option: $option" >&2; exit 1; }
+  grep -Fxq -- "$option" .config || { echo "Unresolved required kernel option: $option" >&2; required_failed=1; }
 done < "%{SOURCE2}"
+test "$required_failed" = 0
 %make_build %{bpi_make_args} Image realtek/bpi-m4-fc.dtb modules
 
 %install
