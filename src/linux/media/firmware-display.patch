@@ -72,7 +72,7 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +726,248 @@
+@@ -710,6 +726,250 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -116,6 +116,7 @@ Original source copyright and license notices are retained.
 + }
 + writel(0, acpu->bootstrap + ACPU_BOOT_STATUS);
 + writel(0, acpu->bootstrap + ACPU_BOOT_ACK);
++ writel(0, acpu->bootstrap + ACPU_BOOT_STEP);
 + wmb();
 + for (i = 0; i < count; i++)
 +  if (be32_to_cpu(readl(acpu->bootstrap + i * 4)) != words[i]) return -EIO;
@@ -285,7 +286,8 @@ Original source copyright and license notices are retained.
 +        be32_to_cpu(status) == ACPU_BOOT_DONE || be32_to_cpu(status) == ACPU_BOOT_FAILED,
 +        10, 1000000, false, acpu->bootstrap + ACPU_BOOT_STATUS);
 +  if (ret || be32_to_cpu(status) != ACPU_BOOT_DONE) {
-+   dev_err(acpu->dev, "ACPU startup verification failed: status=%08x\n", be32_to_cpu(status));
++   dev_err(acpu->dev, "ACPU startup verification failed: status=%08x step=%08x\n",
++           be32_to_cpu(status), be32_to_cpu(readl(acpu->bootstrap + ACPU_BOOT_STEP)));
 +   ret = ret ?: -EIO;
 +   goto release;
 +  }
@@ -321,7 +323,7 @@ Original source copyright and license notices are retained.
  }
  
  static int acpu_probe(struct platform_device *pdev)
-@@ -787,7 +1045,9 @@
+@@ -787,7 +1047,9 @@
  	 * rings. If it already has, it is running from an earlier start, and
  	 * new rings would lose track of whatever it has in flight.
  	 */
@@ -332,7 +334,7 @@ Original source copyright and license notices are retained.
  		dev_warn(dev, "audio firmware already running\n");
  		acpu_quiet(acpu);
  	} else if (be32_to_cpu(readl(acpu->comm)) != 0x16803001) {
-@@ -807,21 +1067,38 @@
+@@ -807,21 +1069,38 @@
  		return ret;
  
  

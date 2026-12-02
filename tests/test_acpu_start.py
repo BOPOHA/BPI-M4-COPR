@@ -17,7 +17,7 @@ def program(name):
 
 
 class Mips:
-    def __init__(self, pc, code, prid=0):
+    def __init__(self, pc, code, prid=0, load_delay=False):
         self.pc = pc
         self.code = {pc+i*4: word for i, word in enumerate(code)}
         self.reg = [0]*32
@@ -27,8 +27,12 @@ class Mips:
         self.memory = {}
         self.bad_store = False
         self.pending = None
+        self.load_delay = load_delay
+        self.loaded = None
 
     def step(self):
+        loaded = self.loaded
+        self.loaded = None
         word = self.code[self.pc]
         op = word >> 26
         rs, rt, rd = (word >> 21)&31, (word >> 16)&31, (word >> 11)&31
@@ -67,7 +71,11 @@ class Mips:
         elif op == 9:
             self.reg[rt] = (self.reg[rs]+signed)&0xffffffff
         elif op == 35:
-            self.reg[rt] = self.memory.get((self.reg[rs]+signed)&0xffffffff, 0)
+            value = self.memory.get((self.reg[rs]+signed)&0xffffffff, 0)
+            if self.load_delay:
+                self.loaded = (rt, value)
+            else:
+                self.reg[rt] = value
         elif op == 43:
             address = (self.reg[rs]+signed)&0xffffffff
             self.stores.append((address, self.reg[rt]))
@@ -80,6 +88,8 @@ class Mips:
             self.pending = ((self.pc+4)&0xf0000000) | ((word&0x3ffffff)<<2)
         elif word:
             raise AssertionError(hex(word))
+        if loaded is not None:
+            self.reg[loaded[0]] = loaded[1]
         self.reg[0] = 0
         self.pc = target if target is not None else self.pc+4
 
@@ -325,7 +335,7 @@ int main(void) {
             words = [int(line,16) for line in result.splitlines()]
             self.assertLessEqual(len(words),128)
             for corrupt in (False,True):
-                cpu = Mips(0xafdfe000,words)
+                cpu = Mips(0xafdfe000,words,load_delay=True)
                 cpu.bad_store = corrupt
                 for source, name in ((0x400,'acpu_redirect_words'),(0x500,'acpu_dispatch_words'),
                                      (0x600,'acpu_vector_words'),(0x700,'acpu_entry_words')):
@@ -335,6 +345,7 @@ int main(void) {
                     cpu.step()
                     if cpu.memory.get(0xafdff000) in (0x4641494c,0x4d495053): break
                 self.assertEqual(cpu.memory.get(0xafdff000),0x4641494c if corrupt else 0x4d495053)
+                self.assertEqual(cpu.memory.get(0xafdff008),0xa0000080 if corrupt else 0xa0002054)
                 for _ in range(30): cpu.step()
                 self.assertIn(cpu.pc,cpu.code)
                 cpu.memory[0xafdff004]=0x4d495053

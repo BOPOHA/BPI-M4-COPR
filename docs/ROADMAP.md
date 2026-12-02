@@ -26,6 +26,9 @@ Driver 1-2 passes Linux startup-program readback, but the ACPU status stays zero
 after clock enable. Driver 1-4 stops at the assumed reset release check before clock enable. The RTD1395 Linux reset binding does not
 define this bit. Driver 1-5 uses the vendor clock startup command, without that
 reset write. It retains the fixed RAM entry and the MIPS verification program.
+Driver 1-5 passes clock readback. The ACPU publishes its first startup marker,
+but it does not finish the instruction copies. Driver 1-6 adds MIPS load delays,
+uses uncached readback, and reports the current copy address on failure.
 HDMI and RPC checks remain pending.
 Media startup remains explicit until the board tests pass. Do not unload or
 restart ACPU firmware after failed startup. Use a physical cold boot.

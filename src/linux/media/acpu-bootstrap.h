@@ -8,6 +8,7 @@
 #define ACPU_BOOT_ADDRESS 0x0fdfe000
 #define ACPU_BOOT_STATUS 0x1000
 #define ACPU_BOOT_ACK 0x1004
+#define ACPU_BOOT_STEP 0x1008
 #define ACPU_BOOT_STARTED 0x53544152
 #define ACPU_BOOT_DONE 0x4d495053
 #define ACPU_BOOT_FAILED 0x4641494c
@@ -32,14 +33,19 @@ static const struct acpu_boot_slot acpu_boot_slots[] = {
 
 static size_t acpu_boot_program(u32 *code)
 {
- size_t n = 0, i, branches[ARRAY_SIZE(acpu_boot_slots)], fail;
+ size_t n = 0, i, branches[ARRAY_SIZE(acpu_boot_slots)], fail, loop;
  /* Publish START before accessing the low DDR instruction area. */
  code[n++] = 0x3c08afdf;
  code[n++] = 0x3508f000;
  code[n++] = 0x3c0b5354;
  code[n++] = 0x356b4152;
  code[n++] = 0xad0b0000;
- code[n++] = 0x0000000f;
+ /* Use uncached readback and a load delay. Keep the vendor load delay. */
+ code[n++] = 0x8d0c0000;
+ code[n++] = 0;
+ code[n++] = 0x01006825; /* t5 = status address. */
+ code[n++] = 0x340e0001;
+ code[n++] = 0xadae0008; /* Step 1: high RAM readback completed. */
  for (i = 0; i < ARRAY_SIZE(acpu_boot_slots); i++) {
   u32 source = (ACPU_BOOT_ADDRESS + acpu_boot_slots[i].source) | 0xa0000000;
   /* t0 = source, t1 = destination, t2 = bytes. */
@@ -48,18 +54,24 @@ static size_t acpu_boot_program(u32 *code)
   code[n++] = 0x3c09a000;
   code[n++] = 0x35290000 | acpu_boot_slots[i].destination;
   code[n++] = 0x340a0000 | acpu_boot_slots[i].count * 4;
-  /* lw t3; sw t3; sync; lw t4; bne t3,t4,fail; nop. */
+  /* Record the destination, then copy and read it through KSEG1.
+   * Keep a delay instruction after each load before using its value.
+   */
+  loop = n;
+  code[n++] = 0xada90008; /* current destination to status + 8 */
   code[n++] = 0x8d0b0000;
+  code[n++] = 0;
   code[n++] = 0xad2b0000;
-  code[n++] = 0x0000000f;
   code[n++] = 0x8d2c0000;
+  code[n++] = 0;
   branches[i] = n;
   code[n++] = 0x156c0000;
   code[n++] = 0;
   code[n++] = 0x25080004;
   code[n++] = 0x25290004;
   code[n++] = 0x254afffc;
-  code[n++] = 0x1540fff6; /* bne t2,zero,copy (-10 instructions). */
+  code[n] = 0x15400000 | ((u32)(loop - n - 1) & 0xffff);
+  n++;
   code[n++] = 0;
  }
  /* t0 = status; publish DONE, then wait for the Linux acknowledgement. */
@@ -68,11 +80,12 @@ static size_t acpu_boot_program(u32 *code)
  code[n++] = 0x3c0b4d49;
  code[n++] = 0x356b5053;
  code[n++] = 0xad0b0000;
- code[n++] = 0x0000000f;
- code[n++] = 0x8d0c0004;
- code[n++] = 0x156cfffe;
+ code[n++] = 0x8d0c0000;
  code[n++] = 0;
- code[n++] = 0x0000000f;
+ code[n++] = 0x8d0c0004;
+ code[n++] = 0;
+ code[n++] = 0x156cfffd;
+ code[n++] = 0;
  code[n++] = 0x3c08a000;
  code[n++] = 0x35082000;
  code[n++] = 0x01000008; /* jr t0; nop. */
@@ -84,7 +97,8 @@ static size_t acpu_boot_program(u32 *code)
  code[n++] = 0x3c0b4641;
  code[n++] = 0x356b494c;
  code[n++] = 0xad0b0000;
- code[n++] = 0x0000000f;
+ code[n++] = 0x8d0c0000;
+ code[n++] = 0;
  code[n++] = 0x1000ffff;
  code[n++] = 0;
  for (i = 0; i < ARRAY_SIZE(branches); i++)
