@@ -80,6 +80,8 @@ For Fedora RPMs, use a fixed signed Koji path when an update mirror removes a fi
 Use `data/signed/KEYID/ARCH/FILENAME`. Keep the pinned hash and signer unchanged
 when only the download URL changes.
 Keep source notices and imported file manifests.
+Keep `CONFIG_EXT4_FS_SECURITY=y` in the kernel and required settings.
+Fedora RPMs need `security.capability` attributes on the ext4 root filesystem.
 Increment `kernel-update-release` for each changed kernel release recipe.
 Increment the SPEC `Release` for other package changes, including documentation.
 Run the module check after the kernel RPM appears in repository metadata.
