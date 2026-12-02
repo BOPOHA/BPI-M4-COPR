@@ -5,7 +5,7 @@ Name: bpi-m4-module-checks
 Version: 1
 Source99: bpi-build-id
 %global bpi_recipe %(cat %{SOURCE99})
-Release: 2.%{bpi_recipe}.fc45
+Release: 3.%{bpi_recipe}.fc45
 Summary: Native external-module test against a published BPI-M4 development RPM
 License: GPL-2.0-or-later
 Source0: kernel-devel.rpm
