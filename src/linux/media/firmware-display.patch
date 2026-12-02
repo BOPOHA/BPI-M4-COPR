@@ -71,7 +71,7 @@ Original source copyright and license notices are retained.
  	u32 ring_acpu;			/* ACPU address of the ring area */
  	bool kseg;			/* RTD129x: addresses in KSEG0/KSEG1 */
  
-@@ -710,6 +725,188 @@
+@@ -710,6 +725,190 @@
  {
   struct rtd_acpu *acpu = data;
   cancel_work_sync(&acpu->work);
@@ -94,6 +94,8 @@ Original source copyright and license notices are retained.
 + iso = syscon_regmap_lookup_by_phandle(acpu->dev->of_node, "realtek,iso");
 + if (IS_ERR(iso)) return PTR_ERR(iso);
 + ret = acpu_md_prepare(acpu, crt, &md);
++ if (ret) return ret;
++ ret = acpu_md_selftest(acpu, &md);
 + if (ret) return ret;
 + ret = acpu_write_code(acpu, &md, 0x80, acpu_redirect_words, ARRAY_SIZE(acpu_redirect_words)) ?:
 +       acpu_write_code(acpu, &md, 0x100, acpu_dispatch_words, ARRAY_SIZE(acpu_dispatch_words)) ?:

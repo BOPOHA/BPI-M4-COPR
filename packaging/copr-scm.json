@@ -3,7 +3,9 @@
   "clone_url": "https://github.com/BOPOHA/BPI-M4-COPR.git",
   "committish": "main",
   "method": "make_srpm",
-  "chroot_denylist": ["*-x86_64"],
+  "chroot_denylist": [
+    "*-x86_64"
+  ],
   "packages": [
     {
       "name": "bpi-m4-board-support",
@@ -60,6 +62,13 @@
       "component": "firmware",
       "profile": "server",
       "alias": "firmware"
+    },
+    {
+      "name": "bpi-m4-media-driver",
+      "spec": "packaging/bpi-m4-media-driver.spec",
+      "component": "media-driver",
+      "profile": "media",
+      "alias": "media-driver"
     }
   ]
 }

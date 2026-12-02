@@ -36,6 +36,9 @@ export GIT_CONFIG_COUNT=$((count+1))
 if [[ $component == module-checks ]]; then
     ./scripts/prepare-module-check.bash
     source=$(realpath out/srpms/module-checks.src.rpm)
+elif [[ $component == media-driver ]]; then
+    ./scripts/prepare-media-driver.bash
+    source=$(realpath out/srpms/media-driver.src.rpm)
 else
     python3 -m bpi_packaging.rpm_packages "$component" --profile "$profile"
     record="out/srpms/$alias.json"

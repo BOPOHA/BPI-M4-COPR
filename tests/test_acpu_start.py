@@ -165,7 +165,7 @@ typedef uint64_t dma_addr_t;
 #define dev_info(...) ((void)0)
 #define dev_err(...) ((void)0)
 #define dev_err_probe(device, error, ...) (error)
-struct resource { uintptr_t start, end; };
+struct resource { uintptr_t start, end; unsigned long flags; const char *name; };
 struct device { void *of_node; };
 struct platform_device { struct device dev; };
 struct clk { int unused; };
@@ -175,9 +175,10 @@ static struct resource reserved = {0, 0x2fff}, md_resource = {0x9800b000, 0x9800
 static struct regmap iso, crt;
 static struct clk clock;
 static unsigned char ddr[0x3000], buffer[4096];
-static u32 regs[8];
+static u32 regs[9];
 static int region_error, lookup_error, map_error, corrupt_ram, write_error, read_error, corrupt_jump;
 static int md_busy, md_timeout, md_status_error, bad_pointer, stop_error, allocation_error, bad_dma, reset_error, clock_error;
+static int missing_completion, fifo_stuck, dma_no_data, counter_map_error;
 static unsigned int writes, reads, io_writes, transfers, pins;
 #define resource_size(r) ((r)->end - (r)->start + 1)
 static void dma_wmb(void) {}
@@ -194,7 +195,9 @@ static struct resource *platform_get_resource(struct platform_device *pdev, int 
  assert(type == IORESOURCE_MEM && index == 1); return &md_resource;
 }
 static void *devm_ioremap_resource(struct device *dev, struct resource *res) {
- assert(res == &md_resource); return map_error ? (void *)(intptr_t)-EBUSY : regs;
+ if (res == &md_resource) return map_error ? (void *)(intptr_t)-EBUSY : regs;
+ assert(res->start == 0x9800b020 && res->end == 0x9800b023 && res->flags == IORESOURCE_MEM);
+ return counter_map_error ? (void *)(intptr_t)-EBUSY : regs+8;
 }
 static struct clk *devm_clk_get(struct device *dev, const char *name) {
  assert(!strcmp(name, "md")); return &clock;
@@ -235,9 +238,11 @@ static void writel(u32 value, void *address) {
  for (u32 q=regs[3]; q<regs[6]; q+=16) {
   u32 *cmd=dma_pointer(q,16);
   assert(cmd[0] == 5 && cmd[3] && cmd[3] <= 256);
-  memcpy(dma_pointer(cmd[1],cmd[3]),dma_pointer(cmd[2],cmd[3]),cmd[3]); ++transfers;
+  if (!dma_no_data) memcpy(dma_pointer(cmd[1],cmd[3]),dma_pointer(cmd[2],cmd[3]),cmd[3]);
+  ++transfers; if (!missing_completion) regs[8] = (regs[8]+1) & 0xffff;
  }
  if (corrupt_ram) buffer[256] ^= 1;
+ regs[7] = fifo_stuck ? 1 : 0;
  regs[5] = bad_pointer ? regs[6]-16 : regs[6]; regs[0] |= BIT(3);
 }
 #define read_poll_timeout(op, val, condition, sleep_us, timeout_us, sleep_before, address) \
@@ -250,6 +255,7 @@ static void reset_all(struct rtd_acpu *acpu) {
  reserved=(struct resource){0,0x2fff}; md_resource=(struct resource){0x9800b000,0x9800b01f};
  region_error=lookup_error=map_error=corrupt_ram=write_error=read_error=corrupt_jump=0;
  md_busy=md_timeout=md_status_error=bad_pointer=stop_error=allocation_error=bad_dma=reset_error=clock_error=0;
+ missing_completion=fifo_stuck=dma_no_data=counter_map_error=0;
 }
 int main(void) {
  struct platform_device pdev={0}; struct rtd_acpu acpu={&pdev.dev}; struct acpu_md md;
@@ -257,7 +263,7 @@ int main(void) {
  assert(acpu_prepare_entry(&acpu,&crt) == 0);
  assert(writes == 1 && reads == 1 && iso.value == 0xa0002000);
  assert(ddr[0x2000] == 0x40 && ddr[0x2001] == 0x10 && ddr[0x2002] == 0x60 && ddr[0x2003] == 0);
- assert(transfers == 8 && pins == 1 && acpu.resources_retained);
+ assert(transfers == 9 && pins == 1 && acpu.resources_retained);
  for (int fault=0; fault<16; ++fault) {
   reset_all(&acpu);
   if (fault == 0) region_error=-ENOENT;
@@ -281,6 +287,21 @@ int main(void) {
   if (fault <= 8) assert(transfers == 0 && pins == 0 && !acpu.resources_retained);
   if (fault >= 9) assert(pins == 1 && acpu.resources_retained);
  }
+ /* A consumed queue does not prove that its copy completed. */
+ reset_all(&acpu); missing_completion=1;
+ assert(acpu_prepare_entry(&acpu,&crt) == -ETIMEDOUT);
+ assert(writes == 0 && transfers == 1 && pins == 1);
+ assert(ddr[0x80] == 0);
+ reset_all(&acpu); fifo_stuck=1;
+ assert(acpu_prepare_entry(&acpu,&crt) == -ETIMEDOUT && writes == 0);
+ reset_all(&acpu); dma_no_data=1;
+ assert(acpu_prepare_entry(&acpu,&crt) == -EIO && writes == 0);
+ assert(transfers == 1 && ddr[0x80] == 0);
+ reset_all(&acpu); counter_map_error=1;
+ assert(acpu_prepare_entry(&acpu,&crt) == -EBUSY && pins == 0);
+ /* The completed counter wraps at 16 bits. */
+ reset_all(&acpu); regs[8]=0xffff;
+ assert(acpu_prepare_entry(&acpu,&crt) == 0 && regs[8] == 8);
  reset_all(&acpu); assert(acpu_md_prepare(&acpu,&crt,&md) == 0);
  assert(acpu_write_code(&acpu,&md,0x2000,acpu_entry_words,0) == -EINVAL);
  assert(acpu_write_code(&acpu,&md,0x2000,acpu_entry_words,65) == -EINVAL);

@@ -27,7 +27,8 @@ class CoprSourceTests(TestCase):
     def test_non_kernel_packages_select_one_srpm(self):
         for spec, alias in [('board-support', 'board'), ('sd-boot', 'sd-boot'),
                             ('native-codecs', 'codecs'), ('build-checks', 'checks'),
-                            ('module-checks', 'module-checks'), ('media-firmware', 'firmware')]:
+                            ('module-checks', 'module-checks'), ('media-driver', 'media-driver'),
+                            ('media-firmware', 'firmware')]:
             with self.subTest(spec=spec):
                 self.assertEqual(selection('packaging/bpi-m4-'+spec+'.spec')[2], alias)
 

@@ -116,3 +116,16 @@ reference sources. Keep these regions outside Linux memory allocation.
 The Media driver selects the RAM entry through `ISO_RESERVED_USE_3` before
 clock release. Check register readback. A copied boot stub in ARM RAM is not
 required for the SoC ROM path.
+
+Driver-only Media updates use the current native development RPM. See
+[external kernel modules](KERNEL-DEVEL.md). These builds do not compile Linux.
+Build the driver before updating the support package dependency.
+
+If a successful RPM build is absent from current repository metadata, request
+repository regeneration and wait for publication:
+
+```sh
+copr-cli regenerate-repos vorona/bpi-m4
+```
+
+A build pass and repository publication are separate steps.

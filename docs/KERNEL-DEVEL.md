@@ -34,3 +34,30 @@ the module version check in `result.txt`.
 It builds a module against that exact tree without rebuilding Linux.
 An older unpublished or failed kernel build does not change this selection.
 See [build maintenance](https://github.com/BOPOHA/BPI-M4-COPR/blob/main/docs/BUILD.md).
+
+## Media driver updates
+
+`bpi-m4-media-driver` builds only the ACPU module. It uses the current signed
+`bpi-m4-kernel-media-devel` RPM selected by DNF. The source worker records its
+hash and exact ABI. The driver RPM requires that same kernel release.
+It installs the module under `updates/bpi-m4` and runs `depmod`.
+Firmware startup stays explicit. The RPM contains no firmware binary.
+
+Build the driver first. After it appears in repository metadata, build the
+support package to make DNF install the driver on systems with a Media kernel:
+
+```sh
+make build PACKAGE=bpi-m4-media-driver
+make build PACKAGE=bpi-m4-board-support
+```
+
+On the test board, update with:
+
+```sh
+dnf update --refresh
+```
+
+Use a physical cold boot before the next firmware startup test.
+Do not unload or retry firmware after an uncertain DMA or startup result.
+Use a full kernel build for kernel configuration, core, or ABI changes.
+Do not use a development RPM from a different target kernel release.
