@@ -23,9 +23,10 @@ check pass on the board. Low instruction readback through MD still returns zero.
 The next driver uses a checked MIPS startup program in reserved firmware RAM.
 The ACPU must verify the low instructions before Linux permits firmware entry.
 Driver 1-2 passes Linux startup-program readback, but the ACPU status stays zero
-after clock enable. The next driver checks the separate ACPU reset bit and adds
-a first-instruction status marker. It keeps the fixed vendor entry address and
-jumps from there to the checked startup program. HDMI and RPC checks remain pending.
+after clock enable. Driver 1-4 stops at the assumed reset release check before clock enable. The RTD1395 Linux reset binding does not
+define this bit. Driver 1-5 uses the vendor clock startup command, without that
+reset write. It retains the fixed RAM entry and the MIPS verification program.
+HDMI and RPC checks remain pending.
 Media startup remains explicit until the board tests pass. Do not unload or
 restart ACPU firmware after failed startup. Use a physical cold boot.
 Record test results without board identities or private storage data.

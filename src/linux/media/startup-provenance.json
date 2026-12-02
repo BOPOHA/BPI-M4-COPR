@@ -41,7 +41,15 @@
     {
       "path": "u-boot-rtk/arch/arm/include/asm/arch-rtd1395/rbus/crt_reg.h",
       "sha256": "d311249eeac8eeb1d3c702c930197657d6e06619b31f0e4c02a027aa21d3b760"
+    },
+    {
+      "path": "u-boot-rtk/common/cmd_boot.c",
+      "sha256": "5fe8584ac1cc6ab04f6525a53c6bdcdb7e4520dba3d12d11cd34005a48a881fe"
+    },
+    {
+      "path": "linux-rtk/include/dt-bindings/reset/rtk,reset-rtd139x.h",
+      "sha256": "63acd5279304bc65d6d979c1825e05758c5318d427e7d2a259580ec68bd04351"
     }
   ],
-  "adaptation": "Source-defined MIPS entry, exception instructions, and a reserved-RAM startup program. Linux verifies the program; MIPS verifies low DDR and waits for acknowledgement. The driver checks MD RAM copies, the RTD1395 ISO ROM jump, and separate reset and clock bits. No vendor binary included."
+  "adaptation": "Source-defined MIPS entry, exception instructions, and a reserved-RAM startup program. Linux verifies the program; MIPS verifies low DDR and waits for acknowledgement. The driver checks MD RAM copies and follows RTD1395 do_go_audio_fw() clock startup after the secure handoff. It does not use the undefined Linux ACPU reset field. No vendor binary included."
 }
