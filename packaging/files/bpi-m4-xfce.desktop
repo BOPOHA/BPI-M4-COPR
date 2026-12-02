@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=BPI-M4 Xfce Wayland
+Comment=Xfce with Labwc and software rendering
+Exec=/usr/bin/bpi-m4-wayland-session
+TryExec=/usr/bin/startxfce4
+Type=Application
+DesktopNames=XFCE

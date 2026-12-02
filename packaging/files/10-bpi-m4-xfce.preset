@@ -1,0 +1,2 @@
+# Desktop startup is enabled only when the optional metapackage is installed.
+enable bpi-m4-desktop@.service fedora

@@ -12,7 +12,7 @@ A build pass does not prove that a feature works on the board.
 | HDMI and Wayland desktop | Passed on the 2 GiB test board | Display output, USB input, local seat access, and a Wayland compositor work together. |
 | USB device enumeration | Partly tested | The reported hub port works with the test device, or the failure is isolated to hardware. |
 | HDMI audio | Tone test passed; cold boot pending | Audio playback works after the display test and survives a cold boot. |
-| Desktop startup at boot | In test | The enabled user session starts after HDMI on a physical cold boot. Server mode skips it. |
+| Desktop startup at boot | In test | The optional Xfce metapackage starts the user session after HDMI on a physical cold boot. Server mode skips it. |
 | eMMC boot and writes | Deferred | Boot without SD and storage integrity pass in separate tests. |
 
 Media 23 passes the Fedora feature checks. The kernel and driver RPMs install
@@ -32,7 +32,7 @@ Check firmware RPC, the HDMI DRM card, and Wayland output on each supported
 board. Audio cold boot and long-term stability tests remain open. Record results without
 private board identifiers.
 
-The HDMI audio module must load after firmware startup. The desktop service
+The HDMI audio module must load after firmware startup. The Xfce desktop metapackage
 is optional. See [desktop and audio instructions](DESKTOP.md).
 
 The existing HDMI playback module passes the stereo tone test through

@@ -1,8 +1,8 @@
 [Unit]
-Description=BPI-M4 Wayland desktop for %i
+Description=BPI-M4 Xfce Wayland desktop for %i
 ConditionKernelCommandLine=bpi_m4_mode=media
-ConditionPathIsExecutable=/usr/bin/labwc
-ConditionPathIsExecutable=/usr/bin/foot
+ConditionFileIsExecutable=/usr/bin/labwc
+ConditionFileIsExecutable=/usr/bin/startxfce4
 Requires=bpi-m4-hdmi.service systemd-logind.service
 After=bpi-m4-hdmi.service systemd-logind.service systemd-user-sessions.service plymouth-quit.service
 Conflicts=getty@tty2.service kmsconvt@tty2.service
@@ -22,3 +22,4 @@ ExecStart=/usr/bin/bpi-m4-wayland-session
 
 [Install]
 WantedBy=multi-user.target
+DefaultInstance=fedora

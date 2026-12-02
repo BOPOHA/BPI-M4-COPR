@@ -13,4 +13,14 @@ export WLR_RENDERER=pixman
 export WLR_DRM_DEVICES=/dev/dri/card0
 export WLR_BACKENDS=drm,libinput
 export LIBSEAT_BACKEND=logind
-exec dbus-run-session labwc -S /usr/bin/foot
+export QT_QPA_PLATFORM=wayland
+export QTWEBENGINE_CHROMIUM_FLAGS=--disable-gpu
+# Keep user settings. Fedora's session RPM lacks its Labwc default files.
+config="${XDG_CONFIG_HOME:-$HOME/.config}/xfce4/labwc"
+install -d -m 0700 "$config"
+for name in rc.xml environment; do
+    if [[ ! -e $config/$name ]]; then
+        install -m 0600 "/usr/share/bpi-m4/xfce/$name" "$config/$name"
+    fi
+done
+exec dbus-run-session startxfce4 --wayland

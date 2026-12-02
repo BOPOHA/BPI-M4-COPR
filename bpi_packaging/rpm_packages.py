@@ -103,6 +103,7 @@ def prepare_board():
     name = 'board'
     files = recipe_files('packaging/bpi-m4-board-support.spec', 'packaging/files',
         'scripts/bpi-m4-hdmi-start', 'scripts/bpi-m4-wayland-session',
+        'scripts/bpi-m4-image-setup',
         'docs/DESKTOP.md', 'docs/FIRST-BOOT.md',
         'docs/MEDIA-FIRMWARE.md', 'licenses/GPL-2.0.txt')
     expected = identity({}, files)
@@ -115,6 +116,11 @@ def prepare_board():
         ('packaging/files/bpi-m4-media.conf', 'etc/modprobe.d/bpi-m4-media.conf'),
         ('scripts/bpi-m4-hdmi-start', 'usr/bin/bpi-m4-hdmi-start'),
         ('scripts/bpi-m4-wayland-session', 'usr/bin/bpi-m4-wayland-session'),
+        ('scripts/bpi-m4-image-setup', 'usr/libexec/bpi-m4-image-setup'),
+        ('packaging/files/10-bpi-m4-xfce.preset', 'usr/lib/systemd/system-preset/10-bpi-m4-xfce.preset'),
+        ('packaging/files/bpi-m4-xfce.desktop', 'usr/share/wayland-sessions/bpi-m4-xfce.desktop'),
+        ('packaging/files/xfce-rc.xml', 'usr/share/bpi-m4/xfce/rc.xml'),
+        ('packaging/files/xfce-environment', 'usr/share/bpi-m4/xfce/environment'),
         ('packaging/files/bpi-m4-hdmi.service', 'usr/lib/systemd/system/bpi-m4-hdmi.service'),
         ('packaging/files/bpi-m4-desktop@.service', 'usr/lib/systemd/system/bpi-m4-desktop@.service'),
         ('docs/DESKTOP.md', 'usr/share/doc/bpi-m4/desktop.md'),

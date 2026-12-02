@@ -1,38 +1,58 @@
-# HDMI desktop and audio
+# Xfce desktop and HDMI audio
 
-Use the Media kernel and the checked firmware. Labwc provides a small Wayland
-desktop. Foot provides a terminal. This setup uses software rendering.
-It does not start an Xfce session. Hardware video decoding is not implemented.
-The tested Falkon session also disables GPU rendering. YouTube playback uses
-the CPU for decoding and rendering.
+`bpi-m4-meta-xfce` provides the Xfce Wayland desktop for the Media profile.
+It installs Labwc, Xfce, PipeWire, and Falkon. It enables desktop startup for
+the existing `fedora` account. It does not create accounts.
+The HDMI service belongs to `bpi-m4-media-support`.
 
-## Start at boot
+## Install on the board
 
-Install `bpi-m4-media-support`, `labwc`, `foot`, `kbd`, and `dbus-daemon` first.
-On a board that has these packages, update in the root terminal:
+Use compatible BOPOHA SPI. Run these commands in the board root terminal:
 
 ```sh
-dnf update --refresh
-systemctl enable bpi-m4-desktop@fedora.service
+dnf install bpi-m4-meta-xfce --setopt=install_weak_deps=False
+bpi-m4-fetch-media-firmware
+bpi-m4-mode media
 poweroff
 ```
 
-Replace `fedora` with your regular user name. Do not use `root`.
 Disconnect power and any USB cable that can supply power for at least five
 seconds. Keep HDMI and the SD card connected. Restore power.
+The desktop starts as `fedora` on VT 2, without a login prompt.
+Server mode skips the HDMI and desktop services.
 
-The service starts HDMI, loads its audio module, and waits for the DRM card.
-It then starts Labwc and Foot on VT 2. Server mode skips these services.
-The desktop service starts the named user's session without a login prompt.
-Enable it only when this local access is suitable for your board.
+For package updates:
 
-To stop automatic desktop startup on future boots:
+```sh
+dnf update --refresh
+```
+
+If your account has another name, change the desktop service instance:
 
 ```sh
 systemctl disable bpi-m4-desktop@fedora.service
+systemctl enable bpi-m4-desktop@YOUR_USER.service
 ```
 
-Check startup with:
+Use a regular user account. Do not use `root`.
+To stop desktop startup on future boots, disable that service instance.
+
+## Include the desktop in an IMAGE build
+
+Add `bpi-m4-meta-xfce` to the image's package list. The package supplies the
+desktop service, preset, dependencies, and image setup helper.
+Build a new desktop image with:
+
+```sh
+make build IMAGE=out/fedora-bpi-m4-xfce.img IMAGE_SIZE=8G EXTRA_PACKAGES=bpi-m4-meta-xfce
+```
+
+IMAGE runs the helper to download checked firmware and select Media.
+It applies presets after it creates the `fedora` account.
+COPR RPMs contain the downloader and metadata; they contain no vendor firmware.
+A local Media image contains the downloaded firmware.
+
+## Support
 
 ```sh
 systemctl status bpi-m4-hdmi.service bpi-m4-desktop@fedora.service
@@ -41,27 +61,24 @@ journalctl -b -u bpi-m4-hdmi.service -u bpi-m4-desktop@fedora.service
 
 A failed firmware start needs a physical power cycle. Do not unload the ACPU
 module or retry startup in the same boot. Warm restart is not qualified.
+Xfce Wayland support is experimental. This setup uses software rendering.
+Falkon GPU rendering is disabled. Hardware video decoding is not implemented.
+YouTube playback uses the CPU for decoding and rendering.
 
 ## HDMI audio
 
 The `snd-rtd129x-hdmi` module provides stereo PCM output through firmware RPC.
-A short stereo tone test through PipeWire passes on the 2 GiB test board.
-The user confirms sound on the TV and YouTube Shorts playback with audio.
-Run these checks in the desktop terminal as your regular user:
+A tone test and YouTube Shorts playback pass on the 2 GiB test board.
+The user confirms sound on the TV. Other boards and long-term playback need tests.
+
+Run these commands in the desktop terminal as your regular user:
 
 ```sh
 cat /proc/asound/cards
 aplay -l
 wpctl status
+falkon https://youtube.com
 ```
 
 ALSA must show the HDMI card. PipeWire must show an audio output device.
 `Dummy Output` alone means that Linux has no usable audio output.
-A playback test must also confirm sound on the TV. Firmware startup and a
-moving PCM read pointer do not prove sound output.
-
-Open a web page in Falkon from the desktop terminal:
-
-```sh
-falkon https://youtube.com
-```

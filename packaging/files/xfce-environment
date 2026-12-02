@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+XDG_CURRENT_DESKTOP=XFCE
+GDK_BACKEND=wayland
+QT_QPA_PLATFORM=wayland
+WLR_RENDERER=pixman

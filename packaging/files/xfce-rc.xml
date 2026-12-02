@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- Use Labwc defaults for Xfce window control. -->
+<labwc_config>
+  <keyboard><default /></keyboard>
+  <mouse><default /></mouse>
+</labwc_config>

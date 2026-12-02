@@ -18,6 +18,7 @@ BuildRequires: rpm
 BuildRequires: jq
 BuildRequires: gzip
 BuildRequires: util-linux-core
+BuildRequires: systemd
 
 %description
 Runs the Python regression suite and compiled controller harnesses inside the COPR buildroot.

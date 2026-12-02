@@ -1,0 +1,12 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Prepare a local Media image when the desktop metapackage is selected.
+set -euo pipefail
+[[ $# == 1 && $EUID == 0 ]] || { echo 'Usage: bpi-m4-image-setup IMAGE_ROOT (as root)' >&2; exit 2; }
+root=$(realpath -e -- "$1")
+[[ $root != / && -f $root/usr/bin/bpi-m4-bootctl && -f $root/usr/sbin/bpi-m4-fetch-media-firmware ]] || {
+    echo 'Select the mounted image root with installed BPI-M4 packages.' >&2
+    exit 1
+}
+chroot "$root" /usr/sbin/bpi-m4-fetch-media-firmware
+"$root/usr/bin/bpi-m4-bootctl" --root "$root" set-mode media
